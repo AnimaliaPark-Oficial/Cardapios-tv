@@ -21,16 +21,28 @@
       font-size: 24px;
       margin-bottom: 6px;
     }
+    h2 {
+      font-size: 17px;
+      margin-bottom: 12px;
+      color: #e2e8f0;
+    }
     .subtitulo {
       color: #aaa;
       font-size: 14px;
       margin-bottom: 20px;
     }
-    .barra-topo {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
+    .painel-cadastro {
+      background: #18181b;
+      border: 1px solid #2e2e36;
+      border-radius: 10px;
+      padding: 16px 18px;
       margin-bottom: 20px;
+    }
+    .form-cadastro {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
     }
     select, input {
       padding: 11px 14px;
@@ -39,6 +51,26 @@
       background: #1e1e1e;
       color: #fff;
       font-size: 15px;
+    }
+    #novo-nome {
+      flex: 2;
+      min-width: 210px;
+    }
+    #novo-preco {
+      width: 130px;
+    }
+    #novo-tela {
+      flex: 2;
+      min-width: 220px;
+    }
+    #novo-ordem {
+      width: 90px;
+    }
+    .barra-topo {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
     }
     input#busca {
       flex: 1;
@@ -119,6 +151,14 @@
       cursor: pointer;
       font-size: 14px;
     }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn-cadastrar {
+      background: #059669;
+    }
+    .btn-cadastrar:hover { background: #047857; }
     .btn-salvar {
       background: #16a34a;
     }
@@ -142,7 +182,20 @@
 <body>
   <div class="container">
     <h1>Painel Global de Preços</h1>
-    <p class="subtitulo">O preço vale para todas as TVs. Filtre um ponto específico para ocultar ou exibir um produto apenas naquele ponto.</p>
+    <p class="subtitulo">Cadastre novos itens, ajuste preços globais e filtre um ponto para ocultar ou exibir produtos.</p>
+
+    <section class="painel-cadastro">
+      <h2>Novo Produto</h2>
+      <form id="form-novo-produto" class="form-cadastro">
+        <input id="novo-nome" type="text" placeholder="Nome do produto (ex: Hot Dog Duplo)" required />
+        <input id="novo-preco" type="text" inputmode="decimal" placeholder="Preço (ex: 18.50)" required />
+        <select id="novo-tela">
+          <option value="">Não vincular a nenhuma tela agora</option>
+        </select>
+        <input id="novo-ordem" type="number" min="1" value="1" title="Ordem na tela" />
+        <button id="btn-cadastrar" type="submit" class="btn-cadastrar">+ Cadastrar</button>
+      </form>
+    </section>
 
     <div class="barra-topo">
       <input id="busca" type="text" placeholder="Buscar produto (ex: Coca, Hot Dog, Água)..." />
@@ -161,6 +214,13 @@
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    const formNovoProduto = document.getElementById("form-novo-produto");
+    const novoNomeInput = document.getElementById("novo-nome");
+    const novoPrecoInput = document.getElementById("novo-preco");
+    const novoTelaSelect = document.getElementById("novo-tela");
+    const novoOrdemInput = document.getElementById("novo-ordem");
+    const btnCadastrar = document.getElementById("btn-cadastrar");
+
     const campoBusca = document.getElementById("busca");
     const filtroPonto = document.getElementById("filtro-ponto");
     const listaItensEl = document.getElementById("lista-itens");
@@ -173,8 +233,15 @@
       avisoEl.textContent = texto;
     }
 
+    function parsePreco(valor) {
+      const limpo = String(valor || "").replace(",", ".").trim();
+      const num = parseFloat(limpo);
+      return Number.isNaN(num) ? NaN : num;
+    }
+
     async function carregarDados() {
       const pontoAtual = filtroPonto.value;
+      const telaAtual = novoTelaSelect.value;
 
       const { data: pontos } = await db.from("pontos").select("*").order("nome");
       if (pontos) {
@@ -182,6 +249,26 @@
           `<option value="">Todos os pontos de venda</option>` +
           pontos.map((p) => `<option value="${p.id}">${p.nome}</option>`).join("");
         filtroPonto.value = pontoAtual;
+      }
+
+      const { data: telas } = await db
+        .from("telas")
+        .select("id, titulo, tv_numero, ponto_id, pontos ( nome )")
+        .eq("ativo", true)
+        .order("ponto_id", { ascending: true })
+        .order("tv_numero", { ascending: true })
+        .order("ordem", { ascending: true });
+
+      if (telas) {
+        novoTelaSelect.innerHTML =
+          `<option value="">Não vincular a nenhuma tela agora</option>` +
+          telas
+            .map((t) => {
+              const nomePonto = t.pontos?.nome || t.ponto_id;
+              return `<option value="${t.id}">${nomePonto} • TV ${t.tv_numero} — ${t.titulo}</option>`;
+            })
+            .join("");
+        novoTelaSelect.value = telaAtual;
       }
 
       const { data: produtos, error } = await db
@@ -225,6 +312,73 @@
 
       renderizarLista();
     }
+
+    formNovoProduto.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const nome = novoNomeInput.value.trim();
+      const preco = parsePreco(novoPrecoInput.value);
+      const telaId = novoTelaSelect.value;
+      const ordem = Math.max(1, parseInt(novoOrdemInput.value || "1", 10));
+
+      if (!nome) {
+        mostrarAviso("Informe o nome do produto.", true);
+        return;
+      }
+      if (isNaN(preco) || preco < 0) {
+        mostrarAviso("Informe um preço válido.", true);
+        return;
+      }
+
+      btnCadastrar.disabled = true;
+      btnCadastrar.textContent = "Salvando...";
+
+      const { data: criado, error: erroProduto } = await db
+        .from("produtos")
+        .insert([{ nome, preco, ativo: true }])
+        .select("id, nome")
+        .single();
+
+      if (erroProduto || !criado) {
+        btnCadastrar.disabled = false;
+        btnCadastrar.textContent = "+ Cadastrar";
+        mostrarAviso(`Erro ao cadastrar produto: ${erroProduto?.message || "verifique as permissões RLS"}`, true);
+        return;
+      }
+
+      if (telaId) {
+        const { error: erroVinculo } = await db
+          .from("tela_produtos")
+          .insert([{
+            tela_id: telaId,
+            produto_id: criado.id,
+            ordem,
+            ativo: true
+          }]);
+
+        if (erroVinculo) {
+          btnCadastrar.disabled = false;
+          btnCadastrar.textContent = "+ Cadastrar";
+          mostrarAviso(`Produto "${nome}" criado, mas houve erro ao vincular à tela: ${erroVinculo.message}`, true);
+          await carregarDados();
+          return;
+        }
+      }
+
+      novoNomeInput.value = "";
+      novoPrecoInput.value = "";
+      novoOrdemInput.value = "1";
+      btnCadastrar.disabled = false;
+      btnCadastrar.textContent = "+ Cadastrar";
+
+      mostrarAviso(
+        telaId
+          ? `"${nome}" cadastrado e vinculado à tela com sucesso!`
+          : `"${nome}" cadastrado em Produtos!`
+      );
+
+      await carregarDados();
+    });
 
     function renderizarLista() {
       const termo = campoBusca.value.trim().toLowerCase();
@@ -299,7 +453,7 @@
         const botaoVisibilidade = card.querySelector(".btn-ocultar, .btn-exibir");
 
         botaoSalvar.addEventListener("click", async () => {
-          const novoPreco = parseFloat(inputPreco.value);
+          const novoPreco = parsePreco(inputPreco.value);
           if (isNaN(novoPreco)) {
             mostrarAviso("Digite um valor válido.", true);
             return;
