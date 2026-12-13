@@ -155,7 +155,7 @@
     let midiaAtualKey = "";
     let fundoVisivel = false;
 
-    const ANIMACAO = "animacao-animalia.html"; // na mesma pasta do tv.html
+    const ANIMACAO = "animacao.html"; // na mesma pasta do tv.html
     const TEMPO_ENTRADA = 1800; // ms
     const TEMPO_SAIDA = 1600;   // ms
 
@@ -177,7 +177,7 @@
     function montarMidiaFundo(tela) {
       const tipo = (tela.midia_tipo || "imagem").toLowerCase();
       let novaUrl = tela.midia_url || ANIMACAO; // sem mídia = animação
-      const ehAnimacao = novaUrl.includes("animacao-animalia");
+      const ehAnimacao = /animacao[^/]*\.html/i.test(novaUrl);
       if (ehAnimacao) novaUrl = novaUrl.split("?")[0] + "?controlado=1&v=2";
       const chaveAtual = ehAnimacao ? novaUrl : `${tipo}::${novaUrl}`;
 
