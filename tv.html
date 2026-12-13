@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cardápio TV</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -12,7 +13,7 @@
       height: 100%;
       background: #ffffff;
       overflow: hidden;
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: Nunito, Arial, Helvetica, sans-serif;
     }
     #palco {
       position: relative;
@@ -22,8 +23,8 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
-      padding: 4.5vh 12vw 8vh 12vw;
+      justify-content: center;
+      padding: 5vh 18vw 14vh 18vw; /* laterais e logo ficam livres */
     }
     #midia-fundo {
       position: absolute;
@@ -36,54 +37,77 @@
       z-index: 1;
     }
     #conteudo-cardapio {
+      --fs: 32px; /* calculado automaticamente */
       position: relative;
       z-index: 2;
       width: 100%;
-      max-width: 1200px;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
     #titulo-categoria {
-      font-size: clamp(28px, 3.6vw, 54px);
+      font-size: calc(var(--fs) * 1.7);
       font-weight: 900;
       color: #0b3c78;
       text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 3vh;
+      letter-spacing: .06em;
+      line-height: 1.1;
+      margin-bottom: .9em;
       text-align: center;
+    }
+    #titulo-categoria::after {
+      content: "";
+      display: block;
+      width: 1.8em;
+      height: .09em;
+      margin: .25em auto 0;
+      border-radius: 1em;
+      background: #f39200;
     }
     #lista-precos {
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 1.1vh;
+      gap: calc(var(--fs) * .38);
     }
     .linha-item {
       display: flex;
       align-items: baseline;
       width: 100%;
-      font-size: clamp(18px, 2.05vw, 34px);
-      line-height: 1.2;
+      font-size: var(--fs);
+      line-height: 1.25;
     }
     .nome-item {
-      font-weight: 800;
-      color: #111827;
+      font-weight: 700;
+      color: #1f2937;
       text-transform: uppercase;
       white-space: nowrap;
-      padding-right: 10px;
     }
     .pontilhado {
       flex: 1;
-      border-bottom: 3px dotted #374151;
-      margin: 0 6px;
-      transform: translateY(-4px);
+      min-width: 1.5em;
+      border-bottom: .09em dotted #9ca3af;
+      margin: 0 .5em;
+      transform: translateY(-.2em);
     }
     .valor-item {
       font-weight: 900;
       color: #0b3c78;
       white-space: nowrap;
-      padding-left: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---- entrada e saída do texto ---- */
+    #titulo-categoria, .linha-item {
+      opacity: 0;
+      translate: 0 .5em;
+      transition: opacity .4s ease, translate .4s ease;
+    }
+    .dentro #titulo-categoria, .dentro .linha-item {
+      opacity: 1;
+      translate: 0 0;
+      transition: opacity .7s ease, translate .7s cubic-bezier(.2,.7,.2,1);
+      transition-delay: calc(.7s + var(--i, 0) * var(--passo, 80ms));
     }
     #aviso-status {
       position: fixed;
@@ -117,6 +141,7 @@
     const tvNumero = parseInt(params.get("tv") || "1", 10);
 
     const palco = document.getElementById("palco");
+    const conteudo = document.getElementById("conteudo-cardapio");
     const tituloCategoria = document.getElementById("titulo-categoria");
     const listaPrecos = document.getElementById("lista-precos");
     const avisoStatus = document.getElementById("aviso-status");
@@ -128,6 +153,16 @@
     let indiceTelaAtual = 0;
     let timerLoop = null;
     let midiaAtualKey = "";
+    let fundoVisivel = false;
+
+    const ANIMACAO = "animacao-animalia.html"; // na mesma pasta do tv.html
+    const TEMPO_ENTRADA = 1800; // ms
+    const TEMPO_SAIDA = 1600;   // ms
+
+    function comandarFundo(acao) {
+      const el = document.getElementById("midia-fundo");
+      if (el && el.tagName === "IFRAME") el.contentWindow?.postMessage({ acao }, "*");
+    }
 
     function limparNomeProduto(nome) {
       return String(nome || "").replace(/^\d+\s*-\s*/, "").trim();
@@ -141,8 +176,10 @@
 
     function montarMidiaFundo(tela) {
       const tipo = (tela.midia_tipo || "imagem").toLowerCase();
-      const novaUrl = tela.midia_url || "";
-      const chaveAtual = `${tipo}::${novaUrl}`;
+      let novaUrl = tela.midia_url || ANIMACAO; // sem mídia = animação
+      const ehAnimacao = novaUrl.includes("animacao-animalia");
+      if (ehAnimacao) novaUrl = novaUrl.split("?")[0] + "?controlado=1";
+      const chaveAtual = ehAnimacao ? novaUrl : `${tipo}::${novaUrl}`;
 
       if (chaveAtual === midiaAtualKey && document.getElementById("midia-fundo")) return;
 
@@ -150,13 +187,12 @@
       const antiga = document.getElementById("midia-fundo");
       if (antiga) antiga.remove();
 
-      if (!novaUrl) return;
-
       let elemento;
-      if (tipo === "html" || tipo === "iframe" || novaUrl.toLowerCase().endsWith(".html")) {
+      if (ehAnimacao || tipo === "html" || tipo === "iframe" || novaUrl.toLowerCase().endsWith(".html")) {
         elemento = document.createElement("iframe");
         elemento.src = novaUrl;
         elemento.setAttribute("aria-hidden", "true");
+        elemento.addEventListener("load", () => { if (fundoVisivel) comandarFundo("entrar"); });
       } else if (tipo === "video" || /\.(mp4|webm|ogg)$/i.test(novaUrl)) {
         elemento = document.createElement("video");
         elemento.src = novaUrl;
@@ -180,6 +216,7 @@
 
       const tela = telasDoPonto[indiceTelaAtual];
       tituloCategoria.textContent = tela.titulo || "CARDÁPIO";
+      let posicao = 1;
       montarMidiaFundo(tela);
 
       listaPrecos.innerHTML = "";
@@ -188,6 +225,7 @@
 
         const linha = document.createElement("div");
         linha.className = "linha-item";
+        linha.style.setProperty("--i", posicao++);
 
         const nome = document.createElement("span");
         nome.className = "nome-item";
@@ -205,20 +243,47 @@
         linha.appendChild(preco);
         listaPrecos.appendChild(linha);
       });
+      // cascata: a lista toda entra em no máximo ~0,8s
+      conteudo.style.setProperty("--passo", `${Math.min(90, 800 / posicao)}ms`);
+      ajustarLetras();
     }
 
-    function agendarProximaTela() {
-      if (timerLoop) clearTimeout(timerLoop);
-      if (telasDoPonto.length <= 1) return;
+    // maior letra que cabe na tela, sem cortar nomes nem preços
+    function ajustarLetras() {
+      const estilo = getComputedStyle(palco);
+      const altura = palco.clientHeight - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom);
+      let tamanho = Math.floor(Math.min(window.innerHeight * 0.055, window.innerWidth * 0.031));
+      const cabe = () =>
+        conteudo.offsetHeight <= altura &&
+        [...listaPrecos.children].every((l) => l.scrollWidth <= l.clientWidth);
 
-      const tela = telasDoPonto[indiceTelaAtual];
-      const segundos = Math.max(3, Number(tela?.duracao_seg) || 15);
+      conteudo.style.setProperty("--fs", `${tamanho}px`);
+      while (tamanho > 12 && !cabe()) conteudo.style.setProperty("--fs", `${--tamanho}px`);
+    }
+
+    function mostrarTela() {
+      clearTimeout(timerLoop);
+      if (!telasDoPonto.length) return;
+
+      renderizarTelaAtual();
+      void conteudo.offsetWidth; // garante que o estado "fora" foi aplicado
+      conteudo.classList.add("dentro");
+      fundoVisivel = true;
+      comandarFundo("entrar");
+
+      const segundos = Math.max(3, Number(telasDoPonto[indiceTelaAtual]?.duracao_seg) || 15);
+      timerLoop = setTimeout(esconderTela, TEMPO_ENTRADA + segundos * 1000);
+    }
+
+    function esconderTela() {
+      conteudo.classList.remove("dentro");
+      fundoVisivel = false;
+      comandarFundo("sair");
 
       timerLoop = setTimeout(() => {
         indiceTelaAtual = (indiceTelaAtual + 1) % telasDoPonto.length;
-        renderizarTelaAtual();
-        agendarProximaTela();
-      }, segundos * 1000);
+        mostrarTela();
+      }, TEMPO_SAIDA);
     }
 
     async function carregarTudo(reiniciarLoop = false) {
@@ -231,8 +296,7 @@
       if (salvo && telasDoPonto.length === 0) {
         try {
           telasDoPonto = JSON.parse(salvo);
-          renderizarTelaAtual();
-          agendarProximaTela();
+          mostrarTela();
         } catch (_) {}
       }
 
@@ -268,6 +332,14 @@
         .order("ordem", { ascending: true });
 
       if (erroTelas || !telas || telas.length === 0) {
+        if (!erroTelas) { // tudo desativado: limpa a tela
+          clearTimeout(timerLoop);
+          timerLoop = null;
+          telasDoPonto = [];
+          localStorage.removeItem(cacheKey);
+          conteudo.classList.remove("dentro");
+          comandarFundo("sair");
+        }
         avisoStatus.textContent = `Nenhuma tela ativa em ${ponto.nome} (TV ${tvNumero})`;
         return;
       }
@@ -285,14 +357,12 @@
 
       localStorage.setItem(cacheKey, JSON.stringify(telasDoPonto));
 
-      if (reiniciarLoop) {
-        indiceTelaAtual = 0;
-        agendarProximaTela();
-      } else if (!timerLoop) {
-        agendarProximaTela();
-      }
+      if (reiniciarLoop) indiceTelaAtual = 0;
 
-      renderizarTelaAtual();
+      // primeira vez ou tela alterada: entra animando; preço alterado: só atualiza
+      if (reiniciarLoop || !timerLoop) mostrarTela();
+      else renderizarTelaAtual();
+
       avisoStatus.textContent = `${ponto.nome} • TV ${tvNumero} • Ao vivo`;
     }
 
@@ -305,6 +375,9 @@
         .on("postgres_changes", { event: "*", schema: "public", table: "tela_produtos" }, () => carregarTudo(false))
         .subscribe();
     }
+
+    window.addEventListener("resize", ajustarLetras);
+    document.fonts.ready.then(ajustarLetras);
 
     carregarTudo(true);
     iniciarRealtime();
