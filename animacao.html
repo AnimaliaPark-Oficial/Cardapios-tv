@@ -30,10 +30,29 @@ const sai = t => t * t * t;
 const TOTAL = ENTRADA + PARADO + SAIDA + PAUSA;
 let inicio;
 
+// Aberta pelo tv.html (?controlado=1), espera os comandos "entrar" e "sair"
+const CONTROLADO = new URLSearchParams(location.search).has('controlado');
+let comando = null, marca = 0, parouEm = 0;
+addEventListener('message', ev => {
+  if (ev.source !== parent) return;
+  const acao = ev.data?.acao;
+  if (acao !== 'entrar' && acao !== 'sair') return;
+  const agora = performance.now();
+  if (acao === 'sair') parouEm = comando === 'entrar' ? Math.max(ENTRADA, (agora - marca) / 1000) : 0;
+  comando = acao;
+  marca = agora;
+});
+
 function quadro(agora) {
   inicio ??= agora;
-  const t = ((agora - inicio) / 1000) % TOTAL;
-  const fimParado = ENTRADA + PARADO;
+  let t = ((agora - inicio) / 1000) % TOTAL;
+  let fimParado = ENTRADA + PARADO;
+  if (CONTROLADO) {
+    const passou = Math.max(0, (performance.now() - marca) / 1000);
+    if (comando === 'entrar') { t = passou; fimParado = Infinity; }
+    else if (comando === 'sair' && parouEm) { t = parouEm + passou; fimParado = parouEm; }
+    else { t = 0; fimParado = Infinity; }
+  }
 
   // presença de cada peça: 0 = fora da tela, 1 = no lugar
   const peca = (atrasoEntra, atrasoSai) => {
