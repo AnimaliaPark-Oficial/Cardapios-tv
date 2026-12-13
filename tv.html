@@ -31,6 +31,8 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
+      border: 0;
+      pointer-events: none;
       z-index: 1;
     }
     #conteudo-cardapio {
@@ -111,7 +113,7 @@
     const SUPABASE_KEY = "sb_publishable_EgVx71o_5OF2RxIwMEzbtA_Rr3HthVv";
 
     const params = new URLSearchParams(window.location.search);
-    const pontoId = params.get("ponto") || "cafe-recepcao";
+    const pontoId = (params.get("ponto") || "").trim();
     const tvNumero = parseInt(params.get("tv") || "1", 10);
 
     const palco = document.getElementById("palco");
@@ -125,7 +127,11 @@
     let telasDoPonto = [];
     let indiceTelaAtual = 0;
     let timerLoop = null;
-    let midiaAtualUrl = "";
+    let midiaAtualKey = "";
+
+    function limparNomeProduto(nome) {
+      return String(nome || "").replace(/^\d+\s*-\s*/, "").trim();
+    }
 
     function formatarPrecoModelo(valor) {
       const num = Number(valor) || 0;
@@ -134,17 +140,24 @@
     }
 
     function montarMidiaFundo(tela) {
+      const tipo = (tela.midia_tipo || "imagem").toLowerCase();
       const novaUrl = tela.midia_url || "";
-      if (novaUrl === midiaAtualUrl && document.getElementById("midia-fundo")) return;
+      const chaveAtual = `${tipo}::${novaUrl}`;
 
-      midiaAtualUrl = novaUrl;
+      if (chaveAtual === midiaAtualKey && document.getElementById("midia-fundo")) return;
+
+      midiaAtualKey = chaveAtual;
       const antiga = document.getElementById("midia-fundo");
       if (antiga) antiga.remove();
 
       if (!novaUrl) return;
 
       let elemento;
-      if (tela.midia_tipo === "video") {
+      if (tipo === "html" || tipo === "iframe" || novaUrl.toLowerCase().endsWith(".html")) {
+        elemento = document.createElement("iframe");
+        elemento.src = novaUrl;
+        elemento.setAttribute("aria-hidden", "true");
+      } else if (tipo === "video" || /\.(mp4|webm|ogg)$/i.test(novaUrl)) {
         elemento = document.createElement("video");
         elemento.src = novaUrl;
         elemento.autoplay = true;
@@ -178,7 +191,7 @@
 
         const nome = document.createElement("span");
         nome.className = "nome-item";
-        nome.textContent = item.nome;
+        nome.textContent = limparNomeProduto(item.nome);
 
         const pontos = document.createElement("span");
         pontos.className = "pontilhado";
@@ -209,6 +222,11 @@
     }
 
     async function carregarTudo(reiniciarLoop = false) {
+      if (!pontoId) {
+        avisoStatus.textContent = "Informe ?ponto= e &tv= na URL";
+        return;
+      }
+
       const salvo = localStorage.getItem(cacheKey);
       if (salvo && telasDoPonto.length === 0) {
         try {
@@ -279,6 +297,8 @@
     }
 
     function iniciarRealtime() {
+      if (!pontoId) return;
+
       db.channel(`canal-${pontoId}-tv${tvNumero}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, () => carregarTudo(false))
         .on("postgres_changes", { event: "*", schema: "public", table: "telas" }, () => carregarTudo(true))
