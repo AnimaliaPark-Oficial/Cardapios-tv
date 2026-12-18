@@ -252,7 +252,7 @@
     const selGrade = document.getElementById("sel-grade");
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const cacheKey = `cardapio_cache_v2_${pontoId}`;
+    const cacheKey = `cardapio_cache_v3_${pontoId}`;
 
     let telasDoPonto = [];
     let indiceTelaAtual = 0;
@@ -488,59 +488,58 @@
         return;
       }
 
-      // Todas as TVs do ponto usam os mesmos slides: vale a TV de menor número
-      const { data: todasAsTelas, error: erroTelas } = await db
-        .from("telas")
-        .select(`
-          id,
-          titulo,
-          tv_numero,
-          midia_url,
-          midia_tipo,
-          duracao_seg,
-          ordem,
-          tela_produtos (
-            ordem,
-            ativo,
-            produtos ( id, nome, preco, ativo )
-          )
-        `)
-        .eq("ponto_id", pontoId)
-        .eq("ativo", true)
-        .order("ordem", { ascending: true });
+      // Os slides são as categorias; cada ponto mostra só os produtos que vende
+      const [resCats, resVinc] = await Promise.all([
+        db.from("categorias")
+          .select("id, nome, ordem, duracao_seg, midia_url, midia_tipo")
+          .eq("ativo", true)
+          .order("ordem", { ascending: true }),
+        db.from("ponto_produtos")
+          .select("ativo, produtos ( id, nome, preco, ativo, ordem, categoria_id )")
+          .eq("ponto_id", pontoId)
+          .eq("ativo", true)
+      ]);
 
-      if (erroTelas) {
+      if (resCats.error || resVinc.error) {
         avisoStatus.textContent = "Sem conexão com o servidor — mostrando o último cardápio salvo";
         return;
       }
 
-      let telas = todasAsTelas || [];
-      if (telas.length) {
-        const tvBase = Math.min.apply(null, telas.map((t) => Number(t.tv_numero) || 1));
-        telas = telas.filter((t) => (Number(t.tv_numero) || 1) === tvBase);
-      }
+      const porCategoria = {};
+      (resVinc.data || []).forEach((v) => {
+        const p = v.produtos;
+        if (!p || p.ativo === false || !p.categoria_id) return;
+        if (!porCategoria[p.categoria_id]) porCategoria[p.categoria_id] = [];
+        porCategoria[p.categoria_id].push(p);
+      });
 
-      if (telas.length === 0) { // tudo desativado: limpa a tela
+      const novasTelas = [];
+      (resCats.data || []).forEach((c) => {
+        const lista = (porCategoria[c.id] || []).sort((a, b) =>
+          (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome).localeCompare(String(b.nome))
+        );
+        if (!lista.length) return; // categoria sem produto neste ponto: o slide não aparece
+        novasTelas.push({
+          id: c.id,
+          titulo: c.nome,
+          midia_url: c.midia_url,
+          midia_tipo: c.midia_tipo,
+          duracao_seg: c.duracao_seg,
+          ordem: c.ordem,
+          itens: lista.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco, ativo: true, ativoNoPonto: true }))
+        });
+      });
+
+      if (novasTelas.length === 0) { // nada para mostrar: limpa a tela
         clearTimeout(timerLoop);
         timerLoop = null;
         telasDoPonto = [];
         try { localStorage.removeItem(cacheKey); } catch (_) {}
         conteudo.classList.remove("dentro");
         comandarFundo("sair");
-        avisoStatus.textContent = `Nenhuma tela ativa em ${ponto.nome}`;
+        avisoStatus.textContent = `Nenhum produto visível em ${ponto.nome}`;
         return;
       }
-
-      const novasTelas = telas.map((t) => {
-        const ligacoes = (t.tela_produtos || []).sort((a, b) => a.ordem - b.ordem);
-        const itens = ligacoes
-          .filter((lp) => lp.produtos)
-          .map((lp) => ({
-            ...lp.produtos,
-            ativoNoPonto: lp.ativo !== false
-          }));
-        return { ...t, itens };
-      });
 
       const idAtual = telaAtualId;
       telasDoPonto = novasTelas;
@@ -564,8 +563,8 @@
     function iniciarRealtime() {
       db.channel(`canal-${pontoId}-tv${tvNumero}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, agendarRecarga)
-        .on("postgres_changes", { event: "*", schema: "public", table: "telas" }, agendarRecarga)
-        .on("postgres_changes", { event: "*", schema: "public", table: "tela_produtos" }, agendarRecarga)
+        .on("postgres_changes", { event: "*", schema: "public", table: "categorias" }, agendarRecarga)
+        .on("postgres_changes", { event: "*", schema: "public", table: "ponto_produtos", filter: "ponto_id=eq." + pontoId }, agendarRecarga)
         .subscribe();
     }
 
