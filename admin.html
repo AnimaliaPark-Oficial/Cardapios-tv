@@ -11,7 +11,7 @@
       font-family: Arial, Helvetica, sans-serif;
       background: #121212;
       color: #f4f4f4;
-      padding: 24px;
+      padding: 24px 24px 90px;
     }
     .container {
       max-width: 860px;
@@ -21,23 +21,45 @@
       font-size: 24px;
       margin-bottom: 6px;
     }
-    h2 {
-      font-size: 17px;
-      margin-bottom: 12px;
-      color: #e2e8f0;
-    }
     .subtitulo {
       color: #aaa;
       font-size: 14px;
       margin-bottom: 20px;
     }
-    .painel-cadastro {
+
+    /* Caixa suspensa do "Novo Produto" */
+    details.painel-cadastro {
       background: #18181b;
       border: 1px solid #2e2e36;
       border-radius: 10px;
-      padding: 16px 18px;
       margin-bottom: 20px;
     }
+    details.painel-cadastro > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 18px 20px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 10px;
+    }
+    details.painel-cadastro > summary::-webkit-details-marker { display: none; }
+    details.painel-cadastro > summary::after {
+      content: "▼ abrir";
+      font-size: 13px;
+      font-weight: normal;
+      color: #94a3b8;
+    }
+    details.painel-cadastro[open] > summary::after { content: "▲ fechar"; }
+    details.painel-cadastro > summary:hover { background: #1f1f25; }
+    .conteudo-cadastro {
+      padding: 16px 20px 20px;
+      border-top: 1px solid #2e2e36;
+    }
+
     .form-cadastro {
       display: flex;
       gap: 10px;
@@ -54,17 +76,90 @@
     }
     #novo-nome {
       flex: 2;
-      min-width: 210px;
+      min-width: 260px;
     }
     #novo-preco {
-      width: 130px;
+      width: 150px;
     }
-    #novo-tela {
-      flex: 2;
-      min-width: 220px;
+    #nova-categoria {
+      width: 100%;
     }
-    #novo-ordem {
-      width: 90px;
+    .label-telas {
+      width: 100%;
+      font-size: 13px;
+      color: #aaa;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .label-telas strong {
+      color: #e2e8f0;
+    }
+    .dica {
+      width: 100%;
+      font-size: 12px;
+      color: #777;
+    }
+    .telas-box {
+      width: 100%;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-height: 260px;
+      overflow-y: auto;
+      font-size: 14px;
+    }
+    .cats-box {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    .pontos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0 14px;
+    }
+    #busca-ponto {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    .sem-telas {
+      color: #777;
+      font-size: 13px;
+      font-style: italic;
+    }
+    .tvs-info {
+      color: #94a3b8;
+      font-size: 12px;
+    }
+    .btn-mini {
+      background: #334155;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .btn-mini:hover { background: #475569; }
+    .chk-tela, .chk-cat {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      cursor: pointer;
+    }
+    .chk-tela input, .chk-cat input {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      cursor: pointer;
     }
     .barra-topo {
       display: flex;
@@ -171,42 +266,73 @@
       background: #2563eb;
     }
     .btn-exibir:hover { background: #1d4ed8; }
+
+    /* Mensagem fixa na parte de baixo da tela, sempre visível */
     .aviso {
-      margin-top: 16px;
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      max-width: 92%;
+      background: #18181b;
+      border: 1px solid #2e2e36;
+      border-radius: 10px;
+      padding: 12px 18px;
       font-size: 14px;
       color: #4ade80;
-      min-height: 20px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      z-index: 50;
     }
+    .aviso:empty { display: none; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>Painel Global de Preços</h1>
-    <p class="subtitulo">Cadastre novos itens, ajuste preços globais e filtre um ponto para ocultar ou exibir produtos.</p>
+    <p class="subtitulo">Cadastre novos itens, ajuste preços globais e filtre um ponto ou categoria para ocultar ou exibir produtos.</p>
 
-    <section class="painel-cadastro">
-      <h2>Novo Produto</h2>
-      <form id="form-novo-produto" class="form-cadastro">
-        <input id="novo-nome" type="text" placeholder="Nome do produto (ex: Hot Dog Duplo)" required />
-        <input id="novo-preco" type="text" inputmode="decimal" placeholder="Preço (ex: 18.50)" required />
-        <select id="novo-tela">
-          <option value="">Não vincular a nenhuma tela agora</option>
-        </select>
-        <input id="novo-ordem" type="number" min="1" value="1" title="Ordem na tela" />
-        <button id="btn-cadastrar" type="submit" class="btn-cadastrar">+ Cadastrar</button>
-      </form>
-    </section>
+    <details class="painel-cadastro" id="painel-cadastro">
+      <summary>➕ Novo Produto</summary>
+      <div class="conteudo-cadastro">
+        <form id="form-novo-produto" class="form-cadastro">
+          <input id="novo-nome" type="text" placeholder="Código - Nome (ex: 012345 - NOVO PRODUTO)" required />
+          <input id="novo-preco" type="text" inputmode="decimal" placeholder="Preço (ex: 250,00)" required />
+
+          <div class="label-telas">
+            <strong>1) Em qual categoria ele aparece?</strong> (marque uma ou mais — vale para todos os pontos)
+          </div>
+          <div id="novo-categorias" class="cats-box">Carregando...</div>
+          <input id="nova-categoria" type="text" placeholder="Ou crie uma nova categoria (ex: COCADAS)" />
+          <div class="dica">Categoria nova = slide novo, no final da lista de cada ponto marcado abaixo (só nos pontos que já têm TV configurada).</div>
+
+          <div class="label-telas">
+            <strong>2) Em quais pontos ele é vendido?</strong>
+            <button type="button" id="btn-todos-pontos" class="btn-mini">marcar todos</button>
+            <button type="button" id="btn-nenhum-ponto" class="btn-mini">desmarcar todos</button>
+          </div>
+          <input id="busca-ponto" type="text" placeholder="Buscar ponto (ex: Quiosque, Recepção)..." />
+          <div id="novo-pontos" class="telas-box">Carregando pontos...</div>
+          <div class="dica">Pontos desmarcados não vendem o produto: ele é cadastrado lá, mas oculto. Se mudar de ideia, filtre o ponto na lista abaixo e clique em "Exibir".</div>
+
+          <button id="btn-cadastrar" type="submit" class="btn-cadastrar">+ Cadastrar</button>
+        </form>
+      </div>
+    </details>
 
     <div class="barra-topo">
       <input id="busca" type="text" placeholder="Buscar produto (ex: Coca, Hot Dog, Água)..." />
       <select id="filtro-ponto">
         <option value="">Todos os pontos de venda</option>
       </select>
+      <select id="filtro-categoria">
+        <option value="">Todas as categorias</option>
+      </select>
     </div>
 
     <div id="lista-itens" class="lista-itens">Carregando produtos...</div>
-    <div id="aviso" class="aviso"></div>
   </div>
+
+  <div id="aviso" class="aviso"></div>
 
   <script>
     const SUPABASE_URL = "https://lfprffckozhnctcnzbvj.supabase.co";
@@ -217,31 +343,193 @@
     const formNovoProduto = document.getElementById("form-novo-produto");
     const novoNomeInput = document.getElementById("novo-nome");
     const novoPrecoInput = document.getElementById("novo-preco");
-    const novoTelaSelect = document.getElementById("novo-tela");
-    const novoOrdemInput = document.getElementById("novo-ordem");
+    const novoCategoriasEl = document.getElementById("novo-categorias");
+    const novaCategoriaInput = document.getElementById("nova-categoria");
+    const novoPontosEl = document.getElementById("novo-pontos");
+    const buscaPontoInput = document.getElementById("busca-ponto");
+    const btnTodosPontos = document.getElementById("btn-todos-pontos");
+    const btnNenhumPonto = document.getElementById("btn-nenhum-ponto");
     const btnCadastrar = document.getElementById("btn-cadastrar");
 
     const campoBusca = document.getElementById("busca");
     const filtroPonto = document.getElementById("filtro-ponto");
+    const filtroCategoria = document.getElementById("filtro-categoria");
     const listaItensEl = document.getElementById("lista-itens");
     const avisoEl = document.getElementById("aviso");
 
     let todosProdutos = [];
+    let todasTelas = [];
+    let avisoTimer = null;
 
     function mostrarAviso(texto, erro = false) {
       avisoEl.style.color = erro ? "#f87171" : "#4ade80";
       avisoEl.textContent = texto;
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => {
+        avisoEl.textContent = "";
+      }, 10000);
     }
 
+    // Aceita "250,00", "1.250,00", "250.00" e "R$ 250,00"
     function parsePreco(valor) {
-      const limpo = String(valor || "").replace(",", ".").trim();
+      let limpo = String(valor || "").replace(/[R$\s]/g, "");
+      if (limpo.includes(",")) {
+        limpo = limpo.replace(/\./g, "").replace(",", ".");
+      }
       const num = parseFloat(limpo);
       return Number.isNaN(num) ? NaN : num;
     }
 
+    // Exige o formato "CODIGO - NOME" e padroniza em maiúsculas
+    function normalizarNome(texto) {
+      const limpo = String(texto || "").trim().replace(/\s+/g, " ").toUpperCase();
+      const m = limpo.match(/^(\d+)\s*-\s*(.+)$/);
+      if (!m) return null;
+      return { codigo: m[1], nome: `${m[1]} - ${m[2].trim()}` };
+    }
+
+    // Categoria = título da tela (ex.: BEBIDAS), sem diferenciar maiúscula/minúscula
+    function chaveTexto(texto) {
+      return String(texto || "").trim().toUpperCase();
+    }
+    function chaveCategoria(tela) {
+      return chaveTexto(tela.titulo);
+    }
+
+    // "Pão de Queijo" -> "pao-de-queijo" (usado no id da tela)
+    function gerarSlug(texto) {
+      return String(texto || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+
+    // Monta a tela (slide) de uma categoria nova para um ponto.
+    // Usa a TV de menor número do ponto, entra no final da lista de slides
+    // e copia mídia/duração de uma tela que o ponto já tem.
+    function montarNovaTela(pontoId, titulo) {
+      const doPonto = todasTelas.filter((t) => t.ponto_id === pontoId);
+      const tv = Math.min(...doPonto.map((t) => Number(t.tv_numero) || 1));
+      const daTv = doPonto.filter((t) => (Number(t.tv_numero) || 1) === tv);
+      const ref = daTv[0] || doPonto[0];
+      const ordem = Math.max(0, ...daTv.map((t) => Number(t.ordem) || 0)) + 1;
+
+      return {
+        id: `${pontoId}-${String(tv).padStart(2, "0")}-${gerarSlug(titulo)}`,
+        ponto_id: pontoId,
+        tv_numero: tv,
+        titulo,
+        midia_url: ref.midia_url || "animacao.html",
+        midia_tipo: ref.midia_tipo || "html",
+        duracao_seg: ref.duracao_seg || 12,
+        ordem,
+        ativo: true
+      };
+    }
+
+    // Preenche o filtro de categorias da lista de produtos
+    function preencherFiltroCategoria() {
+      const atual = filtroCategoria.value;
+      const cats = {};
+      todasTelas.forEach((t) => {
+        const k = chaveCategoria(t);
+        if (k && !cats[k]) cats[k] = String(t.titulo).trim();
+      });
+      filtroCategoria.innerHTML =
+        `<option value="">Todas as categorias</option>` +
+        Object.keys(cats)
+          .sort()
+          .map((k) => `<option value="${k}">${cats[k]}</option>`)
+          .join("");
+      filtroCategoria.value = atual;
+    }
+
+    // Monta a seleção do cadastro: categorias e pontos.
+    // Mantém o que já estava marcado quando a tela recarrega.
+    function renderizarSelecaoCadastro(pontos, telas) {
+      const catsMarcadas = new Set(
+        [...document.querySelectorAll(".chk-cat-input:checked")].map((c) => c.value)
+      );
+      const estadoPontos = {};
+      document.querySelectorAll(".chk-ponto-input").forEach((c) => {
+        estadoPontos[c.value] = c.checked;
+      });
+
+      // Categorias = títulos distintos das telas, contando em quantos pontos existem
+      const cats = {};
+      (telas || []).forEach((t) => {
+        const k = chaveCategoria(t);
+        if (!k) return;
+        if (!cats[k]) cats[k] = { titulo: String(t.titulo).trim(), pontos: new Set() };
+        cats[k].pontos.add(t.ponto_id);
+      });
+      const chaves = Object.keys(cats).sort();
+
+      novoCategoriasEl.innerHTML = chaves.length
+        ? chaves
+            .map(
+              (k) => `
+            <label class="chk-cat">
+              <input type="checkbox" class="chk-cat-input" value="${k}" ${
+                catsMarcadas.has(k) ? "checked" : ""
+              } />
+              ${cats[k].titulo} <span class="tvs-info">(${cats[k].pontos.size} pontos)</span>
+            </label>`
+            )
+            .join("")
+        : `<span class="sem-telas">Nenhuma tela ativa encontrada.</span>`;
+
+      // Pontos: todos marcados por padrão
+      const lista = pontos || [];
+      novoPontosEl.innerHTML = lista.length
+        ? `<div class="pontos-grid">` +
+          lista
+            .map((p) => {
+              const marcado = p.id in estadoPontos ? estadoPontos[p.id] : true;
+              return `
+            <label class="chk-tela chk-ponto">
+              <input type="checkbox" class="chk-ponto-input" value="${p.id}" ${
+                marcado ? "checked" : ""
+              } />
+              ${p.nome}
+            </label>`;
+            })
+            .join("") +
+          `</div>`
+        : `<span class="sem-telas">Nenhum ponto encontrado.</span>`;
+
+      aplicarBuscaPonto();
+    }
+
+    function aplicarBuscaPonto() {
+      const termo = buscaPontoInput.value.trim().toLowerCase();
+      document.querySelectorAll(".chk-ponto").forEach((l) => {
+        l.style.display = l.textContent.toLowerCase().includes(termo) ? "" : "none";
+      });
+    }
+
+    // "marcar todos" / "desmarcar todos" valem para os pontos que aparecem na busca
+    function marcarPontosVisiveis(valor) {
+      document.querySelectorAll(".chk-ponto").forEach((l) => {
+        if (l.style.display !== "none") l.querySelector("input").checked = valor;
+      });
+    }
+
+    buscaPontoInput.addEventListener("input", aplicarBuscaPonto);
+    btnTodosPontos.addEventListener("click", () => marcarPontosVisiveis(true));
+    btnNenhumPonto.addEventListener("click", () => marcarPontosVisiveis(false));
+
+    function limparSelecaoCadastro() {
+      document.querySelectorAll(".chk-cat-input").forEach((c) => (c.checked = false));
+      document.querySelectorAll(".chk-ponto-input").forEach((c) => (c.checked = true));
+      buscaPontoInput.value = "";
+      aplicarBuscaPonto();
+    }
+
     async function carregarDados() {
       const pontoAtual = filtroPonto.value;
-      const telaAtual = novoTelaSelect.value;
 
       const { data: pontos } = await db.from("pontos").select("*").order("nome");
       if (pontos) {
@@ -253,23 +541,15 @@
 
       const { data: telas } = await db
         .from("telas")
-        .select("id, titulo, tv_numero, ponto_id, pontos ( nome )")
+        .select("id, titulo, tv_numero, ponto_id, ordem, midia_url, midia_tipo, duracao_seg, pontos ( nome )")
         .eq("ativo", true)
         .order("ponto_id", { ascending: true })
         .order("tv_numero", { ascending: true })
         .order("ordem", { ascending: true });
 
-      if (telas) {
-        novoTelaSelect.innerHTML =
-          `<option value="">Não vincular a nenhuma tela agora</option>` +
-          telas
-            .map((t) => {
-              const nomePonto = t.pontos?.nome || t.ponto_id;
-              return `<option value="${t.id}">${nomePonto} • TV ${t.tv_numero} — ${t.titulo}</option>`;
-            })
-            .join("");
-        novoTelaSelect.value = telaAtual;
-      }
+      todasTelas = telas || [];
+      renderizarSelecaoCadastro(pontos, todasTelas);
+      preencherFiltroCategoria();
 
       const { data: produtos, error } = await db
         .from("produtos")
@@ -316,65 +596,198 @@
     formNovoProduto.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const nome = novoNomeInput.value.trim();
+      const info = normalizarNome(novoNomeInput.value);
       const preco = parsePreco(novoPrecoInput.value);
-      const telaId = novoTelaSelect.value;
-      const ordem = Math.max(1, parseInt(novoOrdemInput.value || "1", 10));
 
-      if (!nome) {
-        mostrarAviso("Informe o nome do produto.", true);
+      const catsMarcadas = new Set(
+        [...document.querySelectorAll(".chk-cat-input:checked")].map((c) => c.value)
+      );
+      const pontosQueVendem = new Set(
+        [...document.querySelectorAll(".chk-ponto-input:checked")].map((c) => c.value)
+      );
+
+      // Categoria nova digitada (sempre em maiúsculas, igual às que já existem)
+      const nomeNovaCategoria = novaCategoriaInput.value.trim().replace(/\s+/g, " ").toUpperCase();
+      if (nomeNovaCategoria) catsMarcadas.add(nomeNovaCategoria);
+
+      // Telas que já existem nas categorias escolhidas (todos os pontos)
+      const telasAlvoExistentes = todasTelas.filter((t) => catsMarcadas.has(chaveCategoria(t)));
+
+      // Telas que precisam ser criadas: pontos marcados que já têm TV configurada
+      // e ainda não têm um slide com o nome da categoria nova
+      let telasParaCriar = [];
+      if (nomeNovaCategoria) {
+        const pontosConfigurados = new Set(todasTelas.map((t) => t.ponto_id));
+        const pontosComCategoria = new Set(
+          todasTelas.filter((t) => chaveCategoria(t) === nomeNovaCategoria).map((t) => t.ponto_id)
+        );
+        telasParaCriar = [...pontosQueVendem]
+          .filter((p) => pontosConfigurados.has(p) && !pontosComCategoria.has(p))
+          .map((p) => montarNovaTela(p, nomeNovaCategoria));
+      }
+
+      const totalAlvos = telasAlvoExistentes.length + telasParaCriar.length;
+
+      if (!info) {
+        mostrarAviso("Digite o nome no formato CÓDIGO - NOME (ex: 012345 - NOVO PRODUTO).", true);
         return;
       }
-      if (isNaN(preco) || preco < 0) {
-        mostrarAviso("Informe um preço válido.", true);
+      if (isNaN(preco) || preco <= 0) {
+        mostrarAviso("Informe um preço válido (ex: 250,00).", true);
+        return;
+      }
+      if (totalAlvos && pontosQueVendem.size === 0) {
+        mostrarAviso("Marque pelo menos um ponto em que o produto é vendido.", true);
+        return;
+      }
+      if (nomeNovaCategoria && totalAlvos === 0) {
+        mostrarAviso(
+          `Nenhum ponto marcado tem TV configurada para receber a categoria "${nomeNovaCategoria}".`,
+          true
+        );
+        return;
+      }
+      if (
+        telasParaCriar.length &&
+        !confirm(
+          `Vai criar a categoria "${nomeNovaCategoria}" em ${telasParaCriar.length} ponto(s) ` +
+            `e cadastrar o produto. Confirmar?`
+        )
+      ) {
         return;
       }
 
       btnCadastrar.disabled = true;
       btnCadastrar.textContent = "Salvando...";
 
+      const liberarBotao = () => {
+        btnCadastrar.disabled = false;
+        btnCadastrar.textContent = "+ Cadastrar";
+      };
+
+      // Evita cadastrar o mesmo código duas vezes
+      const { data: jaExiste } = await db
+        .from("produtos")
+        .select("id, nome")
+        .ilike("nome", `${info.codigo} - %`)
+        .limit(1);
+
+      if (jaExiste && jaExiste.length) {
+        liberarBotao();
+        mostrarAviso(`Já existe um produto com o código ${info.codigo}: "${jaExiste[0].nome}".`, true);
+        return;
+      }
+
+      // Cria os slides da categoria nova antes do produto: se falhar, nada fica pela metade
+      let telasCriadas = [];
+      if (telasParaCriar.length) {
+        const { data: novasTelas, error: erroTelas } = await db
+          .from("telas")
+          .insert(telasParaCriar)
+          .select("id, titulo, tv_numero, ponto_id, ordem");
+
+        if (erroTelas) {
+          liberarBotao();
+          const msg = erroTelas.message || "";
+          if (/row-level security/i.test(msg)) {
+            mostrarAviso("Sem permissão para criar telas (regra RLS da tabela telas). Nada foi cadastrado.", true);
+          } else if (/duplicate key/i.test(msg)) {
+            mostrarAviso(`Já existe uma tela com esse id (talvez inativa). Confira a tabela telas. Nada foi cadastrado.`, true);
+          } else {
+            mostrarAviso(`Erro ao criar a categoria: ${msg}. Nada foi cadastrado.`, true);
+          }
+          return;
+        }
+        telasCriadas = novasTelas || [];
+      }
+
+      const telasAlvo = [...telasAlvoExistentes, ...telasCriadas];
+
+      // Cria o produto (o ID nasce sozinho no Supabase, seguindo a ordem)
       const { data: criado, error: erroProduto } = await db
         .from("produtos")
-        .insert([{ nome, preco, ativo: true }])
+        .insert([{ nome: info.nome, preco, ativo: true }])
         .select("id, nome")
         .single();
 
       if (erroProduto || !criado) {
-        btnCadastrar.disabled = false;
-        btnCadastrar.textContent = "+ Cadastrar";
-        mostrarAviso(`Erro ao cadastrar produto: ${erroProduto?.message || "verifique as permissões RLS"}`, true);
+        liberarBotao();
+        const msg = erroProduto?.message || "verifique as permissões RLS";
+        if (/null value/i.test(msg) && /\bid\b/i.test(msg)) {
+          mostrarAviso("O banco ainda não gera o ID automático. Rode o comando SQL da sequência no Supabase.", true);
+        } else {
+          mostrarAviso(`Erro ao cadastrar produto: ${msg}`, true);
+        }
         return;
       }
 
-      if (telaId) {
-        const { error: erroVinculo } = await db
-          .from("tela_produtos")
-          .insert([{
-            tela_id: telaId,
-            produto_id: criado.id,
-            ordem,
-            ativo: true
-          }]);
+      // Vincula em todas as telas das categorias marcadas, no final de cada lista.
+      // Nos pontos desmarcados o vínculo é criado oculto (ativo = false).
+      if (telasAlvo.length) {
+        const ordemPorTela = {};
+        const idsTelas = telasAlvo.map((t) => t.id);
+
+        // Busca a última ordem de cada tela, em blocos para não estourar o limite do Supabase
+        for (let i = 0; i < idsTelas.length; i += 20) {
+          const bloco = idsTelas.slice(i, i + 20);
+          const { data: existentes, error: erroOrdem } = await db
+            .from("tela_produtos")
+            .select("tela_id, ordem")
+            .in("tela_id", bloco);
+
+          if (erroOrdem) {
+            liberarBotao();
+            mostrarAviso(
+              `Produto "${info.nome}" criado, mas houve erro ao ler as telas: ${erroOrdem.message}`,
+              true
+            );
+            await carregarDados();
+            return;
+          }
+
+          (existentes || []).forEach((r) => {
+            ordemPorTela[r.tela_id] = Math.max(ordemPorTela[r.tela_id] || 0, r.ordem || 0);
+          });
+        }
+
+        const vinculos = telasAlvo.map((t) => ({
+          tela_id: t.id,
+          produto_id: criado.id,
+          ordem: (ordemPorTela[t.id] || 0) + 1,
+          ativo: pontosQueVendem.has(t.ponto_id)
+        }));
+
+        const { error: erroVinculo } = await db.from("tela_produtos").insert(vinculos);
 
         if (erroVinculo) {
-          btnCadastrar.disabled = false;
-          btnCadastrar.textContent = "+ Cadastrar";
-          mostrarAviso(`Produto "${nome}" criado, mas houve erro ao vincular à tela: ${erroVinculo.message}`, true);
+          liberarBotao();
+          mostrarAviso(
+            `Produto "${info.nome}" criado, mas houve erro ao vincular às telas: ${erroVinculo.message}`,
+            true
+          );
           await carregarDados();
           return;
         }
       }
 
+      const pontosComTela = new Set(telasAlvo.map((t) => t.ponto_id));
+      const pontosVisiveis = [...pontosComTela].filter((p) => pontosQueVendem.has(p)).length;
+      const pontosOcultos = pontosComTela.size - pontosVisiveis;
+
       novoNomeInput.value = "";
       novoPrecoInput.value = "";
-      novoOrdemInput.value = "1";
-      btnCadastrar.disabled = false;
-      btnCadastrar.textContent = "+ Cadastrar";
+      novaCategoriaInput.value = "";
+      limparSelecaoCadastro();
+      liberarBotao();
 
       mostrarAviso(
-        telaId
-          ? `"${nome}" cadastrado e vinculado à tela com sucesso!`
-          : `"${nome}" cadastrado em Produtos!`
+        (telasAlvo.length
+          ? `"${info.nome}" cadastrado (ID ${criado.id}): aparece em ${pontosVisiveis} ponto(s)` +
+            (pontosOcultos ? ` e ficou oculto em ${pontosOcultos}.` : ".")
+          : `"${info.nome}" cadastrado em Produtos (ID ${criado.id}), sem vínculo com telas.`) +
+          (telasCriadas.length
+            ? ` Categoria "${nomeNovaCategoria}" criada em ${telasCriadas.length} ponto(s).`
+            : "")
       );
 
       await carregarDados();
@@ -383,15 +796,20 @@
     function renderizarLista() {
       const termo = campoBusca.value.trim().toLowerCase();
       const pontoSelecionado = filtroPonto.value;
+      const categoriaSelecionada = filtroCategoria.value;
       const nomePontoSelecionado =
         filtroPonto.options[filtroPonto.selectedIndex]?.text || "";
 
+      // Um vínculo bate com os filtros de ponto e categoria escolhidos
+      const bateLocal = (l) =>
+        (!pontoSelecionado || l.pontoId === pontoSelecionado) &&
+        (!categoriaSelecionada || chaveTexto(l.titulo) === categoriaSelecionada);
+
       const filtrados = todosProdutos.filter((prod) => {
         const bateNome = (prod.nome || "").toLowerCase().includes(termo);
-        const batePonto =
-          !pontoSelecionado ||
-          prod.locais.some((l) => l.pontoId === pontoSelecionado);
-        return bateNome && batePonto;
+        const bateFiltro =
+          (!pontoSelecionado && !categoriaSelecionada) || prod.locais.some(bateLocal);
+        return bateNome && bateFiltro;
       });
 
       if (filtrados.length === 0) {
@@ -401,9 +819,7 @@
 
       listaItensEl.innerHTML = "";
       filtrados.forEach((prod) => {
-        const vinculosNoPonto = pontoSelecionado
-          ? prod.locais.filter((l) => l.pontoId === pontoSelecionado)
-          : [];
+        const vinculosNoPonto = pontoSelecionado ? prod.locais.filter(bateLocal) : [];
 
         const visivelNoPonto =
           !pontoSelecionado || vinculosNoPonto.some((l) => l.ativoNoPonto);
@@ -411,14 +827,48 @@
         const card = document.createElement("div");
         card.className = "card-item" + (!visivelNoPonto ? " oculto-no-ponto" : "");
 
-        const tagsHtml = prod.locais.length
-          ? prod.locais
-              .map(
-                (l) =>
-                  `<span class="tag ${!l.ativoNoPonto ? "tag-oculto" : ""}">${l.pontoNome} • TV ${l.tv} (${l.titulo})</span>`
-              )
-              .join("")
-          : `<span class="tag">Não vinculado a nenhuma TV ainda</span>`;
+        // Uma etiqueta por ponto + categoria (as TVs do mesmo ponto contam como uma)
+        const grupos = {};
+        prod.locais.forEach((l) => {
+          const k = l.pontoId + "|" + chaveTexto(l.titulo);
+          if (!grupos[k]) {
+            grupos[k] = {
+              pontoId: l.pontoId,
+              pontoNome: l.pontoNome,
+              titulo: l.titulo,
+              algumAtivo: false
+            };
+          }
+          if (l.ativoNoPonto) grupos[k].algumAtivo = true;
+        });
+
+        // O ponto filtrado aparece primeiro; depois ordem alfabética
+        const listaGrupos = Object.values(grupos).sort((a, b) => {
+          const aSel = a.pontoId === pontoSelecionado ? 0 : 1;
+          const bSel = b.pontoId === pontoSelecionado ? 0 : 1;
+          if (aSel !== bSel) return aSel - bSel;
+          return String(a.pontoNome).localeCompare(String(b.pontoNome));
+        });
+
+        const LIMITE_TAGS = 8;
+        const tagsVisiveis = listaGrupos
+          .slice(0, LIMITE_TAGS)
+          .map(
+            (g) =>
+              `<span class="tag ${!g.algumAtivo ? "tag-oculto" : ""}">${g.pontoNome} • ${g.titulo}</span>`
+          )
+          .join("");
+        const restantes = listaGrupos.slice(LIMITE_TAGS);
+        const tagsExtra = restantes.length
+          ? `<span class="tag" title="${restantes
+              .map((g) => g.pontoNome + (g.algumAtivo ? "" : " (oculto)"))
+              .join(", ")
+              .replace(/"/g, "'")}">+ ${restantes.length} pontos</span>`
+          : "";
+
+        const tagsHtml = listaGrupos.length
+          ? tagsVisiveis + tagsExtra
+          : `<span class="tag">Não vinculado a nenhum ponto ainda</span>`;
 
         const badgeOculto = !visivelNoPonto
           ? `<span class="badge-oculto">OCULTO NESTE PONTO</span>`
@@ -519,6 +969,7 @@
 
     campoBusca.addEventListener("input", renderizarLista);
     filtroPonto.addEventListener("change", renderizarLista);
+    filtroCategoria.addEventListener("change", renderizarLista);
 
     carregarDados();
   </script>
