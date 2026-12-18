@@ -121,6 +121,70 @@
       border-radius: 6px;
       opacity: 0.7;
     }
+
+    /* ---- tela de escolha do ponto e da TV ---- */
+    #selecao {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: #ffffff;
+      overflow: auto;
+      padding: 5vh 6vw;
+    }
+    #selecao.ativo { display: block; }
+    #sel-titulo {
+      font-size: 5vh;
+      font-weight: 900;
+      color: #0b3c78;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      text-align: center;
+      margin-bottom: 3vh;
+    }
+    #sel-busca {
+      display: block;
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto 3vh;
+      padding: 1.6vh 2vw;
+      font-family: inherit;
+      font-size: 3vh;
+      border: 3px solid #cbd5e1;
+      border-radius: 14px;
+    }
+    #sel-grade {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 2vh 2vw;
+    }
+    .sel-botao {
+      font-family: inherit;
+      font-size: 3.4vh;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #0b3c78;
+      background: #f1f5f9;
+      border: 4px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 3vh 1vw;
+      cursor: pointer;
+    }
+    .sel-botao:hover, .sel-botao:focus {
+      outline: none;
+      border-color: #f39200;
+      background: #fff7e6;
+      box-shadow: 0 0 0 6px rgba(243, 146, 0, 0.35);
+    }
+    #sel-dica {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 2.2vh;
+      margin-top: 4vh;
+    }
   </style>
 </head>
 <body>
@@ -132,13 +196,49 @@
   </div>
   <div id="aviso-status">Carregando...</div>
 
+  <div id="selecao">
+    <div id="sel-titulo">Escolha o ponto</div>
+    <input id="sel-busca" type="text" placeholder="Buscar ponto..." />
+    <div id="sel-grade"></div>
+    <div id="sel-dica">Para trocar o ponto depois, abra o endereço desta página terminando em ?reset=1</div>
+  </div>
+
   <script>
     const SUPABASE_URL = "https://lfprffckozhnctcnzbvj.supabase.co";
     const SUPABASE_KEY = "sb_publishable_EgVx71o_5OF2RxIwMEzbtA_Rr3HthVv";
 
+    // ---- configurações fáceis de ajustar ----
+    const TVS_POR_PONTO = 2;            // quantas TVs um ponto costuma ter (distribui o slide inicial entre elas)
+    const MAX_TVS_NA_SELECAO = 4;       // botões "TV 1, TV 2..." da tela de escolha
+    const ATUALIZACAO_SEGURANCA_MS = 5 * 60 * 1000; // recarrega sozinha a cada 5 min, mesmo sem aviso em tempo real
+    const ESPERA_RECARGA_MS = 800;      // junta várias mudanças seguidas numa só atualização
+    const CHAVE_PONTO = "cardapio_ponto";
+    const CHAVE_TV = "cardapio_tv";
+
+    // ---- ponto e TV: URL tem prioridade, depois o que ficou salvo na TV ----
     const params = new URLSearchParams(window.location.search);
-    const pontoId = (params.get("ponto") || "").trim();
-    const tvNumero = parseInt(params.get("tv") || "1", 10);
+
+    // ?reset=1 apaga a escolha salva e volta para a tela de escolha
+    const emReset = params.get("reset") !== null;
+    if (emReset) {
+      try {
+        localStorage.removeItem(CHAVE_PONTO);
+        localStorage.removeItem(CHAVE_TV);
+      } catch (_) {}
+      window.location.replace(window.location.pathname);
+    }
+
+    let pontoSalvo = "";
+    let tvSalva = "";
+    try {
+      pontoSalvo = localStorage.getItem(CHAVE_PONTO) || "";
+      tvSalva = localStorage.getItem(CHAVE_TV) || "";
+    } catch (_) {}
+
+    const pontoUrl = (params.get("ponto") || "").trim();
+    const pontoId = pontoUrl || pontoSalvo;
+    const veioDoArmazenamento = !pontoUrl && !!pontoSalvo;
+    const tvNumero = parseInt(params.get("tv") || (pontoUrl ? "1" : tvSalva) || "1", 10) || 1;
 
     const palco = document.getElementById("palco");
     const conteudo = document.getElementById("conteudo-cardapio");
@@ -146,14 +246,25 @@
     const listaPrecos = document.getElementById("lista-precos");
     const avisoStatus = document.getElementById("aviso-status");
 
+    const selecao = document.getElementById("selecao");
+    const selTitulo = document.getElementById("sel-titulo");
+    const selBusca = document.getElementById("sel-busca");
+    const selGrade = document.getElementById("sel-grade");
+
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const cacheKey = `cardapio_cache_${pontoId}_tv${tvNumero}`;
+    const cacheKey = `cardapio_cache_v2_${pontoId}`;
 
     let telasDoPonto = [];
     let indiceTelaAtual = 0;
+    let telaAtualId = null;
     let timerLoop = null;
+    let timerRecarga = null;
+    let carregando = false;
+    let recargaPendente = false;
     let midiaAtualKey = "";
     let fundoVisivel = false;
+    let selecaoAtiva = false;
+    let pontosLista = [];
 
     const ANIMACAO = "animacao.html"; // na mesma pasta do tv.html
     const TEMPO_ENTRADA = 1800; // ms
@@ -172,6 +283,38 @@
       const num = Number(valor) || 0;
       if (Number.isInteger(num)) return `R$ ${num}`;
       return `R$ ${num.toFixed(2).replace(".", ",")}`;
+    }
+
+    // ---- slide inicial de cada TV (para as TVs do mesmo ponto não ficarem iguais) ----
+    // ?inicio=3  -> começa no 3º slide
+    // ?tvs=3     -> o ponto tem 3 TVs (distribui o início entre as 3)
+    // sem nada   -> TV 1 começa no 1º slide; TV 2 começa no meio da sequência
+    function calcularInicio(total) {
+      if (total <= 1) return 0;
+
+      const inicioUrl = parseInt(params.get("inicio") || "", 10);
+      if (inicioUrl >= 1) return (inicioUrl - 1) % total;
+
+      const tvsParam = parseInt(params.get("tvs") || "", 10);
+      const tvsNoPonto = Math.max(tvsParam >= 1 ? tvsParam : TVS_POR_PONTO, tvNumero);
+      return Math.floor(((tvNumero - 1) * total) / tvsNoPonto) % total;
+    }
+
+    // slide sem nenhum produto visível é pulado (ex.: tudo oculto neste ponto)
+    function temItensVisiveis(tela) {
+      return (tela.itens || []).some(function (i) {
+        return i.ativo !== false && i.ativoNoPonto !== false;
+      });
+    }
+
+    function indiceValidoAPartirDe(inicio) {
+      const total = telasDoPonto.length;
+      if (!total) return 0;
+      for (let k = 0; k < total; k++) {
+        const idx = (inicio + k) % total;
+        if (temItensVisiveis(telasDoPonto[idx])) return idx;
+      }
+      return inicio % total;
     }
 
     function montarMidiaFundo(tela) {
@@ -215,6 +358,7 @@
       if (indiceTelaAtual >= telasDoPonto.length) indiceTelaAtual = 0;
 
       const tela = telasDoPonto[indiceTelaAtual];
+      telaAtualId = tela.id;
       tituloCategoria.textContent = tela.titulo || "CARDÁPIO";
       let posicao = 1;
       montarMidiaFundo(tela);
@@ -281,41 +425,76 @@
       comandarFundo("sair");
 
       timerLoop = setTimeout(() => {
-        indiceTelaAtual = (indiceTelaAtual + 1) % telasDoPonto.length;
+        indiceTelaAtual = indiceValidoAPartirDe(indiceTelaAtual + 1);
         mostrarTela();
       }, TEMPO_SAIDA);
     }
 
-    async function carregarTudo(reiniciarLoop = false) {
-      if (!pontoId) {
-        avisoStatus.textContent = "Informe ?ponto= e &tv= na URL";
+    // ---- carregamento dos dados ----
+    function agendarRecarga() {
+      clearTimeout(timerRecarga);
+      timerRecarga = setTimeout(carregarTudo, ESPERA_RECARGA_MS);
+    }
+
+    async function carregarTudo() {
+      if (carregando) {
+        recargaPendente = true;
         return;
       }
+      carregando = true;
+      try {
+        await carregarTudoInterno();
+      } finally {
+        carregando = false;
+        if (recargaPendente) {
+          recargaPendente = false;
+          agendarRecarga();
+        }
+      }
+    }
 
+    async function carregarTudoInterno() {
       const salvo = localStorage.getItem(cacheKey);
       if (salvo && telasDoPonto.length === 0) {
         try {
           telasDoPonto = JSON.parse(salvo);
+          indiceTelaAtual = indiceValidoAPartirDe(calcularInicio(telasDoPonto.length));
           mostrarTela();
         } catch (_) {}
       }
 
-      const { data: ponto } = await db
+      const { data: ponto, error: erroPonto } = await db
         .from("pontos")
         .select("*")
         .eq("id", pontoId)
         .single();
 
       if (!ponto) {
-        avisoStatus.textContent = `Ponto "${pontoId}" não encontrado`;
+        // ponto salvo na TV que não existe mais: volta para a tela de escolha
+        if (erroPonto && erroPonto.code === "PGRST116") {
+          if (veioDoArmazenamento) {
+            try {
+              localStorage.removeItem(CHAVE_PONTO);
+              localStorage.removeItem(CHAVE_TV);
+              localStorage.removeItem(cacheKey);
+            } catch (_) {}
+            window.location.replace(window.location.pathname);
+            return;
+          }
+          avisoStatus.textContent = `Ponto "${pontoId}" não encontrado`;
+        } else {
+          avisoStatus.textContent = "Sem conexão com o servidor — mostrando o último cardápio salvo";
+        }
         return;
       }
 
-      const { data: telas, error: erroTelas } = await db
+      // Todas as TVs do ponto usam os mesmos slides: vale a TV de menor número
+      const { data: todasAsTelas, error: erroTelas } = await db
         .from("telas")
         .select(`
           id,
           titulo,
+          tv_numero,
           midia_url,
           midia_tipo,
           duracao_seg,
@@ -327,24 +506,32 @@
           )
         `)
         .eq("ponto_id", pontoId)
-        .eq("tv_numero", tvNumero)
         .eq("ativo", true)
         .order("ordem", { ascending: true });
 
-      if (erroTelas || !telas || telas.length === 0) {
-        if (!erroTelas) { // tudo desativado: limpa a tela
-          clearTimeout(timerLoop);
-          timerLoop = null;
-          telasDoPonto = [];
-          localStorage.removeItem(cacheKey);
-          conteudo.classList.remove("dentro");
-          comandarFundo("sair");
-        }
-        avisoStatus.textContent = `Nenhuma tela ativa em ${ponto.nome} (TV ${tvNumero})`;
+      if (erroTelas) {
+        avisoStatus.textContent = "Sem conexão com o servidor — mostrando o último cardápio salvo";
         return;
       }
 
-      telasDoPonto = telas.map((t) => {
+      let telas = todasAsTelas || [];
+      if (telas.length) {
+        const tvBase = Math.min.apply(null, telas.map((t) => Number(t.tv_numero) || 1));
+        telas = telas.filter((t) => (Number(t.tv_numero) || 1) === tvBase);
+      }
+
+      if (telas.length === 0) { // tudo desativado: limpa a tela
+        clearTimeout(timerLoop);
+        timerLoop = null;
+        telasDoPonto = [];
+        try { localStorage.removeItem(cacheKey); } catch (_) {}
+        conteudo.classList.remove("dentro");
+        comandarFundo("sair");
+        avisoStatus.textContent = `Nenhuma tela ativa em ${ponto.nome}`;
+        return;
+      }
+
+      const novasTelas = telas.map((t) => {
         const ligacoes = (t.tela_produtos || []).sort((a, b) => a.ordem - b.ordem);
         const itens = ligacoes
           .filter((lp) => lp.produtos)
@@ -355,32 +542,170 @@
         return { ...t, itens };
       });
 
-      localStorage.setItem(cacheKey, JSON.stringify(telasDoPonto));
+      const idAtual = telaAtualId;
+      telasDoPonto = novasTelas;
 
-      if (reiniciarLoop) indiceTelaAtual = 0;
+      try { localStorage.setItem(cacheKey, JSON.stringify(telasDoPonto)); } catch (_) {}
 
-      // primeira vez ou tela alterada: entra animando; preço alterado: só atualiza
-      if (reiniciarLoop || !timerLoop) mostrarTela();
-      else renderizarTelaAtual();
+      if (!timerLoop) {
+        // primeira vez: entra animando, já no slide inicial desta TV
+        indiceTelaAtual = indiceValidoAPartirDe(calcularInicio(telasDoPonto.length));
+        mostrarTela();
+      } else {
+        // já rodando: continua no mesmo slide e só atualiza o conteúdo (preço, ocultar/exibir)
+        const i = telasDoPonto.findIndex((t) => t.id === idAtual);
+        indiceTelaAtual = i >= 0 ? i : indiceValidoAPartirDe(0);
+        renderizarTelaAtual();
+      }
 
       avisoStatus.textContent = `${ponto.nome} • TV ${tvNumero} • Ao vivo`;
     }
 
     function iniciarRealtime() {
-      if (!pontoId) return;
-
       db.channel(`canal-${pontoId}-tv${tvNumero}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, () => carregarTudo(false))
-        .on("postgres_changes", { event: "*", schema: "public", table: "telas" }, () => carregarTudo(true))
-        .on("postgres_changes", { event: "*", schema: "public", table: "tela_produtos" }, () => carregarTudo(false))
+        .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, agendarRecarga)
+        .on("postgres_changes", { event: "*", schema: "public", table: "telas" }, agendarRecarga)
+        .on("postgres_changes", { event: "*", schema: "public", table: "tela_produtos" }, agendarRecarga)
         .subscribe();
     }
+
+    // ---- tela de escolha do ponto e da TV ----
+    async function mostrarSelecao() {
+      selecaoAtiva = true;
+      selecao.classList.add("ativo");
+      avisoStatus.style.display = "none";
+      selTitulo.textContent = "Escolha o ponto";
+      selBusca.style.display = "";
+      selBusca.value = "";
+      selGrade.innerHTML = "Carregando pontos...";
+
+      const { data, error } = await db.from("pontos").select("id, nome").order("nome");
+      if (error || !data) {
+        selGrade.textContent = "Sem conexão com o servidor. Verifique a internet da TV e recarregue a página.";
+        return;
+      }
+      pontosLista = data;
+      desenharPontos();
+    }
+
+    function criarBotaoSelecao(texto, aoClicar) {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "sel-botao";
+      botao.textContent = texto;
+      botao.addEventListener("click", aoClicar);
+      return botao;
+    }
+
+    function desenharPontos() {
+      const termo = selBusca.value.trim().toLowerCase();
+      selGrade.innerHTML = "";
+
+      pontosLista
+        .filter((p) => String(p.nome).toLowerCase().indexOf(termo) >= 0)
+        .forEach((p) => {
+          selGrade.appendChild(criarBotaoSelecao(p.nome, () => desenharTvs(p)));
+        });
+
+      if (!selGrade.children.length) {
+        selGrade.textContent = "Nenhum ponto encontrado.";
+        return;
+      }
+      if (document.activeElement !== selBusca) selGrade.querySelector("button").focus();
+    }
+
+    function desenharTvs(ponto) {
+      selTitulo.textContent = `${ponto.nome} — qual TV é esta?`;
+      selBusca.style.display = "none";
+      selGrade.innerHTML = "";
+
+      for (let n = 1; n <= MAX_TVS_NA_SELECAO; n++) {
+        selGrade.appendChild(criarBotaoSelecao(`TV ${n}`, () => salvarEscolha(ponto.id, n)));
+      }
+      selGrade.appendChild(
+        criarBotaoSelecao("← Voltar", () => {
+          selTitulo.textContent = "Escolha o ponto";
+          selBusca.style.display = "";
+          desenharPontos();
+        })
+      );
+      selGrade.querySelector("button").focus();
+    }
+
+    function salvarEscolha(id, n) {
+      try {
+        localStorage.setItem(CHAVE_PONTO, id);
+        localStorage.setItem(CHAVE_TV, String(n));
+      } catch (_) {}
+      // vai para o endereço com ponto e TV, que funciona mesmo se a TV não guardar dados
+      window.location.href =
+        window.location.pathname + "?ponto=" + encodeURIComponent(id) + "&tv=" + n;
+    }
+
+    selBusca.addEventListener("input", desenharPontos);
+
+    // setas do controle remoto: move o foco entre os botões
+    document.addEventListener("keydown", (e) => {
+      if (!selecaoAtiva) return;
+      const direcoes = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1]
+      };
+      const d = direcoes[e.key];
+      if (!d) return;
+
+      const botoes = [...selecao.querySelectorAll("button")];
+      if (!botoes.length) return;
+      const atual = document.activeElement;
+      if (botoes.indexOf(atual) < 0) {
+        if (atual === selBusca && e.key !== "ArrowDown") return; // deixa o cursor andar no campo de busca
+        botoes[0].focus();
+        e.preventDefault();
+        return;
+      }
+
+      const r = atual.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let melhor = null;
+      let melhorDist = Infinity;
+
+      botoes.forEach((b) => {
+        if (b === atual) return;
+        const rb = b.getBoundingClientRect();
+        const dx = rb.left + rb.width / 2 - cx;
+        const dy = rb.top + rb.height / 2 - cy;
+        if (d[0] && Math.sign(dx) !== d[0]) return;
+        if (d[1] && Math.sign(dy) !== d[1]) return;
+        const dist = d[0] ? Math.abs(dx) + Math.abs(dy) * 3 : Math.abs(dy) + Math.abs(dx) * 3;
+        if (dist < melhorDist) {
+          melhorDist = dist;
+          melhor = b;
+        }
+      });
+
+      if (melhor) {
+        melhor.focus();
+        e.preventDefault();
+      }
+    });
 
     window.addEventListener("resize", ajustarLetras);
     document.fonts.ready.then(ajustarLetras);
 
-    carregarTudo(true);
-    iniciarRealtime();
+    // ---- início ----
+    if (!emReset) {
+      if (!pontoId) {
+        mostrarSelecao();
+      } else {
+        carregarTudo();
+        iniciarRealtime();
+        setInterval(carregarTudo, ATUALIZACAO_SEGURANCA_MS);
+        window.addEventListener("online", agendarRecarga);
+      }
+    }
   </script>
 </body>
 </html>
