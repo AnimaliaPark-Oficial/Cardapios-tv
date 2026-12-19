@@ -275,7 +275,8 @@
       if (el && el.tagName === "IFRAME") el.contentWindow?.postMessage({ acao }, "*");
     }
 
-     function limparNomeProduto(nome) {
+    // O nome vem do banco já sem código: mostra exatamente como está cadastrado
+    function limparNomeProduto(nome) {
       return String(nome || "").trim();
     }
 
