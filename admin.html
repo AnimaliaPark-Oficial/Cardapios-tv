@@ -3,709 +3,1031 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cardápio TV</title>
+  <title>Painel Global de Preços</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #ffffff;
-      overflow: hidden;
-      font-family: Nunito, Arial, Helvetica, sans-serif;
+    [hidden] { display: none !important; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #121212;
+      color: #f4f4f4;
+      padding: 24px 24px 90px;
     }
-    #palco {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 5vh 18vw 14vh 18vw; /* laterais e logo ficam livres */
-    }
-    #midia-fundo {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border: 0;
-      pointer-events: none;
-      z-index: 1;
-    }
-    #conteudo-cardapio {
-      --fs: 32px; /* calculado automaticamente */
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    #titulo-categoria {
-      font-size: calc(var(--fs) * 1.7);
-      font-weight: 900;
-      color: #0b3c78;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      line-height: 1.1;
-      margin-bottom: .9em;
-      text-align: center;
-    }
-    #titulo-categoria::after {
-      content: "";
-      display: block;
-      width: 1.8em;
-      height: .09em;
-      margin: .25em auto 0;
-      border-radius: 1em;
-      background: #f39200;
-    }
-    #lista-precos {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: calc(var(--fs) * .38);
-    }
-    .linha-item {
-      display: flex;
-      align-items: baseline;
-      width: 100%;
-      font-size: var(--fs);
-      line-height: 1.25;
-    }
-    .nome-item {
-      font-weight: 700;
-      color: #1f2937;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-    .pontilhado {
-      flex: 1;
-      min-width: 1.5em;
-      border-bottom: .09em dotted #9ca3af;
-      margin: 0 .5em;
-      transform: translateY(-.2em);
-    }
-    .valor-item {
-      font-weight: 900;
-      color: #0b3c78;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 6px; }
+    .subtitulo { color: #aaa; font-size: 14px; margin-bottom: 18px; }
 
-    /* ---- entrada e saída do texto ---- */
-    #titulo-categoria, .linha-item {
-      opacity: 0;
-      translate: 0 .5em;
-      transition: opacity 1.2s cubic-bezier(.55,0,.85,.4) .2s, translate 1.2s cubic-bezier(.55,0,.85,.4) .2s;
-    }
-    .dentro #titulo-categoria, .dentro .linha-item {
-      opacity: 1;
-      translate: 0 0;
-      transition: opacity .7s ease, translate .7s cubic-bezier(.2,.7,.2,1);
-      transition-delay: calc(.5s + var(--i, 0) * var(--passo, 60ms));
-    }
-    #aviso-status {
-      position: fixed;
-      bottom: 10px;
-      right: 12px;
-      z-index: 10;
-      background: rgba(0, 0, 0, 0.65);
-      color: #fff;
-      font-size: 12px;
-      padding: 5px 9px;
-      border-radius: 6px;
-      opacity: 0.7;
-    }
+    /* abas */
+    .abas { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .aba { background: #1e1e24; color: #cbd5e1; padding: 11px 22px; font-size: 15px; border: 1px solid #2e2e36; }
+    .aba:hover { background: #26262e; }
+    .aba.ativa { background: #2563eb; border-color: #2563eb; color: #fff; }
 
-    /* ---- tela de escolha do ponto e da TV ---- */
-    #selecao {
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 20;
-      background: #ffffff;
-      overflow: auto;
-      padding: 5vh 6vw;
+    /* caixas suspensas de cadastro */
+    details.painel-cadastro {
+      background: #18181b;
+      border: 1px solid #2e2e36;
+      border-radius: 10px;
+      margin-bottom: 20px;
     }
-    #selecao.ativo { display: block; }
-    #sel-titulo {
-      font-size: 5vh;
-      font-weight: 900;
-      color: #0b3c78;
-      text-transform: uppercase;
-      letter-spacing: .05em;
-      text-align: center;
-      margin-bottom: 3vh;
-    }
-    #sel-busca {
-      display: block;
-      width: 100%;
-      max-width: 620px;
-      margin: 0 auto 3vh;
-      padding: 1.6vh 2vw;
-      font-family: inherit;
-      font-size: 3vh;
-      border: 3px solid #cbd5e1;
-      border-radius: 14px;
-    }
-    #sel-grade {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 2vh 2vw;
-    }
-    .sel-botao {
-      font-family: inherit;
-      font-size: 3.4vh;
-      font-weight: 900;
-      text-transform: uppercase;
-      color: #0b3c78;
-      background: #f1f5f9;
-      border: 4px solid #cbd5e1;
-      border-radius: 18px;
-      padding: 3vh 1vw;
+    details.painel-cadastro > summary {
+      list-style: none;
       cursor: pointer;
+      padding: 18px 20px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 10px;
     }
-    .sel-botao:hover, .sel-botao:focus {
-      outline: none;
-      border-color: #f39200;
-      background: #fff7e6;
-      box-shadow: 0 0 0 6px rgba(243, 146, 0, 0.35);
+    details.painel-cadastro > summary::-webkit-details-marker { display: none; }
+    details.painel-cadastro > summary::after { content: "▼ abrir"; font-size: 13px; font-weight: normal; color: #94a3b8; }
+    details.painel-cadastro[open] > summary::after { content: "▲ fechar"; }
+    details.painel-cadastro > summary:hover { background: #1f1f25; }
+    .conteudo-cadastro { padding: 16px 20px 20px; border-top: 1px solid #2e2e36; }
+
+    .form-cadastro { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    select, input[type="text"], input[type="number"] {
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1e1e1e;
+      color: #fff;
+      font-size: 15px;
     }
-    #sel-dica {
-      text-align: center;
-      color: #94a3b8;
-      font-size: 2.2vh;
-      margin-top: 4vh;
+    #novo-nome { flex: 2; min-width: 260px; }
+    #novo-preco { width: 150px; }
+    #novo-categoria { flex: 1; min-width: 220px; }
+    #nova-categoria-nome { flex: 1; min-width: 220px; }
+    .campo-largo { width: 100%; }
+    .label-form {
+      width: 100%;
+      font-size: 13px;
+      color: #aaa;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
+    .label-form strong { color: #e2e8f0; }
+    .dica { width: 100%; font-size: 12px; color: #777; }
+    .telas-box {
+      width: 100%;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-height: 260px;
+      overflow-y: auto;
+      font-size: 14px;
+    }
+    .pontos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 14px; }
+    #busca-ponto { width: 100%; padding: 8px 12px; font-size: 14px; }
+    .sem-telas { color: #777; font-size: 13px; font-style: italic; }
+    .btn-mini { background: #334155; padding: 4px 10px; font-size: 12px; }
+    .btn-mini:hover { background: #475569; }
+    .chk-tela { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+    .chk-tela input { width: 18px; height: 18px; padding: 0; cursor: pointer; }
+
+    .barra-topo { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .barra-topo input[type="text"] { flex: 1; min-width: 220px; }
+    .barra-lote {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+      background: #18181b; border: 1px solid #2e2e36; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 14px; font-size: 14px; color: #cbd5e1;
+    }
+    .contagem { font-size: 13px; color: #94a3b8; margin-bottom: 10px; }
+
+    .lista-itens { display: flex; flex-direction: column; gap: 12px; }
+    .card-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      background: #1c1c1c; border: 1px solid #2c2c2c; border-radius: 10px;
+      padding: 15px 18px; flex-wrap: wrap; transition: opacity 0.2s;
+    }
+    .card-item.oculto-no-ponto { opacity: 0.55; border-style: dashed; }
+    .info-item { min-width: 220px; flex: 1; }
+    .info-item strong { display: block; font-size: 17px; margin-bottom: 4px; }
+    .badge-oculto {
+      display: inline-block; background: #7f1d1d; color: #fecaca; font-size: 11px; font-weight: bold;
+      padding: 2px 7px; border-radius: 6px; margin-left: 8px; vertical-align: middle;
+    }
+    .badge-aviso {
+      display: inline-block; background: #78350f; color: #fde68a; font-size: 11px; font-weight: bold;
+      padding: 2px 7px; border-radius: 6px; margin-left: 8px; vertical-align: middle;
+    }
+    .tags-pontos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .tag { background: #262626; border: 1px solid #3a3a3a; color: #cbd5e1; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+    .tag.tag-cat { border-color: #1d4ed8; color: #93c5fd; }
+    .tag.tag-oculto { border-color: #991b1b; color: #fca5a5; text-decoration: line-through; }
+    .acoes-preco { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .acoes-preco select { max-width: 170px; padding: 9px 10px; font-size: 14px; }
+    .input-preco { width: 105px; text-align: right; font-weight: bold; padding: 10px; }
+    .input-ordem { width: 64px; text-align: center; padding: 10px 6px; }
+    .mini-label { font-size: 11px; color: #94a3b8; display: flex; flex-direction: column; gap: 2px; }
+
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px; color: #fff;
+      font-weight: bold; cursor: pointer; font-size: 14px;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-cadastrar { background: #059669; }
+    .btn-cadastrar:hover { background: #047857; }
+    .btn-salvar { background: #16a34a; }
+    .btn-salvar:hover { background: #15803d; }
+    .btn-ocultar { background: #b91c1c; }
+    .btn-ocultar:hover { background: #991b1b; }
+    .btn-exibir { background: #2563eb; }
+    .btn-exibir:hover { background: #1d4ed8; }
+    .btn-neutro { background: #334155; }
+    .btn-neutro:hover { background: #475569; }
+
+    .linha-cat { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .linha-cat .campos { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+    .linha-cat .campos input[type="text"] { min-width: 160px; }
+    .chk-inline { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cbd5e1; padding-bottom: 10px; }
+    .chk-inline input { width: 18px; height: 18px; }
+    .link-tv { font-size: 12px; color: #94a3b8; word-break: break-all; }
+
+    .aviso {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      max-width: 92%; background: #18181b; border: 1px solid #2e2e36; border-radius: 10px;
+      padding: 12px 18px; font-size: 14px; color: #4ade80;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); z-index: 50;
+    }
+    .aviso:empty { display: none; }
   </style>
 </head>
 <body>
-  <div id="palco">
-    <div id="conteudo-cardapio">
-      <div id="titulo-categoria">CARDÁPIO</div>
-      <div id="lista-precos"></div>
-    </div>
-  </div>
-  <div id="aviso-status">Carregando...</div>
+  <div class="container">
+    <h1>Painel Global de Preços</h1>
+    <p class="subtitulo">Produtos, categorias e pontos do cardápio. O que mudar aqui aparece nas TVs sozinho.</p>
 
-  <div id="selecao">
-    <div id="sel-titulo">Escolha o ponto</div>
-    <input id="sel-busca" type="text" placeholder="Buscar ponto..." />
-    <div id="sel-grade"></div>
-    <div id="sel-dica">Para trocar o ponto depois, abra o endereço desta página terminando em ?reset=1</div>
+    <nav class="abas">
+      <button type="button" class="aba ativa" data-aba="produtos">Produtos</button>
+      <button type="button" class="aba" data-aba="categorias">Categorias</button>
+      <button type="button" class="aba" data-aba="pontos">Pontos</button>
+    </nav>
+
+    <!-- ================= PRODUTOS ================= -->
+    <section id="aba-produtos" class="secao">
+      <details class="painel-cadastro" id="painel-cadastro">
+        <summary>➕ Novo Produto</summary>
+        <div class="conteudo-cadastro">
+          <form id="form-novo-produto" class="form-cadastro">
+            <input id="novo-nome" type="text" placeholder="Nome do produto (ex: NOVO PRODUTO)" required />
+            <input id="novo-preco" type="text" inputmode="decimal" placeholder="Preço (ex: 250,00)" required />
+
+            <div class="label-form"><strong>1) Em qual categoria ele fica?</strong></div>
+            <select id="novo-categoria"></select>
+            <input id="nova-categoria-nome" type="text" placeholder="Nome da nova categoria (ex: COCADAS)" hidden />
+
+            <div class="label-form">
+              <strong>2) Em quais pontos ele é vendido?</strong>
+              <button type="button" id="btn-todos-pontos" class="btn-mini">marcar todos</button>
+              <button type="button" id="btn-nenhum-ponto" class="btn-mini">desmarcar todos</button>
+            </div>
+            <input id="busca-ponto" type="text" placeholder="Buscar ponto (ex: Quiosque, Recepção)..." />
+            <div id="novo-pontos" class="telas-box">Carregando pontos...</div>
+            <div class="dica">O produto só aparece nos pontos marcados. Para mostrar em outro ponto depois, filtre o ponto na lista abaixo e clique em "Exibir".</div>
+
+            <button id="btn-cadastrar" type="submit" class="btn-cadastrar">+ Cadastrar</button>
+          </form>
+        </div>
+      </details>
+
+      <div class="barra-topo">
+        <input id="busca" type="text" placeholder="Buscar produto (ex: Coca, Hot Dog, Água)..." />
+        <select id="filtro-ponto"><option value="">Todos os pontos de venda</option></select>
+        <select id="filtro-categoria"><option value="">Todas as categorias</option></select>
+      </div>
+
+      <div id="barra-lote" class="barra-lote" hidden>
+        <span id="texto-lote"></span>
+        <button type="button" id="btn-lote-exibir" class="btn-exibir">Exibir todos os listados</button>
+        <button type="button" id="btn-lote-ocultar" class="btn-ocultar">Ocultar todos os listados</button>
+      </div>
+
+      <div id="contagem" class="contagem"></div>
+      <div id="lista-itens" class="lista-itens">Carregando produtos...</div>
+    </section>
+
+    <!-- ================= CATEGORIAS ================= -->
+    <section id="aba-categorias" class="secao" hidden>
+      <details class="painel-cadastro" open>
+        <summary>➕ Nova Categoria</summary>
+        <div class="conteudo-cadastro">
+          <form id="form-nova-categoria" class="form-cadastro">
+            <input id="cat-nome" type="text" placeholder="Nome (ex: COCADAS)" required style="flex:2;min-width:220px" />
+            <input id="cat-duracao" type="number" min="3" value="12" title="Segundos na TV" style="width:110px" />
+            <button type="submit" class="btn-cadastrar" id="btn-criar-categoria">+ Criar categoria</button>
+            <div class="dica">Uma categoria é um slide da TV. Depois de criada, escolha ela ao cadastrar produtos. Ela aparece em cada ponto que tiver produto dela visível. Duração em segundos.</div>
+          </form>
+        </div>
+      </details>
+      <div id="lista-categorias" class="lista-itens">Carregando...</div>
+    </section>
+
+    <!-- ================= PONTOS ================= -->
+    <section id="aba-pontos" class="secao" hidden>
+      <details class="painel-cadastro" open>
+        <summary>➕ Novo Ponto</summary>
+        <div class="conteudo-cadastro">
+          <form id="form-novo-ponto" class="form-cadastro">
+            <input id="ponto-nome" type="text" placeholder="Nome do ponto (ex: Quiosque Leão)" required style="flex:2;min-width:240px" />
+            <select id="ponto-modelo" style="flex:1;min-width:220px"></select>
+            <button type="submit" class="btn-cadastrar" id="btn-criar-ponto">+ Criar ponto</button>
+            <div class="dica">"Copiar de" faz o ponto novo já nascer vendendo os mesmos produtos do ponto escolhido (o que estiver oculto lá fica oculto aqui). Depois ajuste na aba Produtos, filtrando o ponto.</div>
+          </form>
+        </div>
+      </details>
+      <div class="barra-topo">
+        <input id="busca-lista-pontos" type="text" placeholder="Buscar ponto..." />
+      </div>
+      <div id="lista-pontos" class="lista-itens">Carregando...</div>
+    </section>
   </div>
+
+  <div id="aviso" class="aviso"></div>
 
   <script>
     const SUPABASE_URL = "https://lfprffckozhnctcnzbvj.supabase.co";
     const SUPABASE_KEY = "sb_publishable_EgVx71o_5OF2RxIwMEzbtA_Rr3HthVv";
 
-    // ---- configurações fáceis de ajustar ----
-    const TVS_POR_PONTO = 2;            // quantas TVs um ponto costuma ter (distribui o slide inicial entre elas)
-    const MAX_TVS_NA_SELECAO = 4;       // botões "TV 1, TV 2..." da tela de escolha
-    const ATUALIZACAO_SEGURANCA_MS = 5 * 60 * 1000; // recarrega sozinha a cada 5 min, mesmo sem aviso em tempo real
-    const ESPERA_RECARGA_MS = 800;      // junta várias mudanças seguidas numa só atualização
-    const CHAVE_PONTO = "cardapio_ponto";
-    const CHAVE_TV = "cardapio_tv";
-
-    // ---- ponto e TV: URL tem prioridade, depois o que ficou salvo na TV ----
-    const params = new URLSearchParams(window.location.search);
-
-    // ?reset=1 apaga a escolha salva e volta para a tela de escolha
-    const emReset = params.get("reset") !== null;
-    if (emReset) {
-      try {
-        localStorage.removeItem(CHAVE_PONTO);
-        localStorage.removeItem(CHAVE_TV);
-      } catch (_) {}
-      window.location.replace(window.location.pathname);
-    }
-
-    let pontoSalvo = "";
-    let tvSalva = "";
-    try {
-      pontoSalvo = localStorage.getItem(CHAVE_PONTO) || "";
-      tvSalva = localStorage.getItem(CHAVE_TV) || "";
-    } catch (_) {}
-
-    const pontoUrl = (params.get("ponto") || "").trim();
-    const pontoId = pontoUrl || pontoSalvo;
-    const veioDoArmazenamento = !pontoUrl && !!pontoSalvo;
-    const tvNumero = parseInt(params.get("tv") || (pontoUrl ? "1" : tvSalva) || "1", 10) || 1;
-
-    const palco = document.getElementById("palco");
-    const conteudo = document.getElementById("conteudo-cardapio");
-    const tituloCategoria = document.getElementById("titulo-categoria");
-    const listaPrecos = document.getElementById("lista-precos");
-    const avisoStatus = document.getElementById("aviso-status");
-
-    const selecao = document.getElementById("selecao");
-    const selTitulo = document.getElementById("sel-titulo");
-    const selBusca = document.getElementById("sel-busca");
-    const selGrade = document.getElementById("sel-grade");
-
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    const cacheKey = `cardapio_cache_v3_${pontoId}`;
 
-    let telasDoPonto = [];
-    let indiceTelaAtual = 0;
-    let telaAtualId = null;
-    let timerLoop = null;
-    let timerRecarga = null;
-    let carregando = false;
-    let recargaPendente = false;
-    let midiaAtualKey = "";
-    let fundoVisivel = false;
-    let selecaoAtiva = false;
-    let pontosLista = [];
+    const LIMITE_CARDS = 200;       // cards mostrados de uma vez na lista de produtos
+    const DURACAO_PADRAO = 12;      // segundos de uma categoria nova
+    const ANIMACAO_PADRAO = "animacao.html";
 
-    const ANIMACAO = "animacao.html"; // na mesma pasta do tv.html
-    const TEMPO_ENTRADA = 1800; // ms
-    const TEMPO_SAIDA = 1600;   // ms
+    const $ = (id) => document.getElementById(id);
+    const avisoEl = $("aviso");
 
-    function comandarFundo(acao) {
-      const el = document.getElementById("midia-fundo");
-      if (el && el.tagName === "IFRAME") el.contentWindow?.postMessage({ acao }, "*");
+    // ---------- estado em memória ----------
+    let pontos = [];            // { id, nome }
+    let categorias = [];        // { id, nome, ordem, duracao_seg, midia_url, midia_tipo, ativo }
+    let produtos = [];          // { id, nome, preco, ativo, categoria_id, ordem }
+    let vinculos = new Map();   // produto_id -> Map(ponto_id -> ativo)
+    let avisoTimer = null;
+
+    // ---------- utilidades ----------
+    function mostrarAviso(texto, erro = false) {
+      avisoEl.style.color = erro ? "#f87171" : "#4ade80";
+      avisoEl.textContent = texto;
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => { avisoEl.textContent = ""; }, 12000);
     }
 
-    // O nome vem do banco já sem código: mostra exatamente como está cadastrado
-    function limparNomeProduto(nome) {
-      return String(nome || "").trim();
+    function esc(t) {
+      return String(t == null ? "" : t)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    function formatarPrecoModelo(valor) {
-      const num = Number(valor) || 0;
-      if (Number.isInteger(num)) return `R$ ${num}`;
-      return `R$ ${num.toFixed(2).replace(".", ",")}`;
+    function limparTexto(t) {
+      return String(t || "").trim().replace(/\s+/g, " ");
     }
 
-    // ---- slide inicial de cada TV (para as TVs do mesmo ponto não ficarem iguais) ----
-    // ?inicio=3  -> começa no 3º slide
-    // ?tvs=3     -> o ponto tem 3 TVs (distribui o início entre as 3)
-    // sem nada   -> TV 1 começa no 1º slide; TV 2 começa no meio da sequência
-    function calcularInicio(total) {
-      if (total <= 1) return 0;
-
-      const inicioUrl = parseInt(params.get("inicio") || "", 10);
-      if (inicioUrl >= 1) return (inicioUrl - 1) % total;
-
-      const tvsParam = parseInt(params.get("tvs") || "", 10);
-      const tvsNoPonto = Math.max(tvsParam >= 1 ? tvsParam : TVS_POR_PONTO, tvNumero);
-      return Math.floor(((tvNumero - 1) * total) / tvsNoPonto) % total;
+    // Aceita "250,00", "1.250,00", "250.00" e "R$ 250,00"
+    function parsePreco(valor) {
+      let limpo = String(valor || "").replace(/[R$\s]/g, "");
+      if (limpo.includes(",")) limpo = limpo.replace(/\./g, "").replace(",", ".");
+      const num = parseFloat(limpo);
+      return Number.isNaN(num) ? NaN : num;
     }
 
-    // slide sem nenhum produto visível é pulado (ex.: tudo oculto neste ponto)
-    function temItensVisiveis(tela) {
-      return (tela.itens || []).some(function (i) {
-        return i.ativo !== false && i.ativoNoPonto !== false;
-      });
+    // Só o nome do produto, padronizado em maiúsculas
+    function normalizarNome(texto) {
+      const nome = limparTexto(texto).toUpperCase();
+      if (!nome) return null;
+      return { codigo: null, nome };
     }
 
-    function indiceValidoAPartirDe(inicio) {
-      const total = telasDoPonto.length;
-      if (!total) return 0;
-      for (let k = 0; k < total; k++) {
-        const idx = (inicio + k) % total;
-        if (temItensVisiveis(telasDoPonto[idx])) return idx;
-      }
-      return inicio % total;
+    // "Pão de Queijo" -> "pao-de-queijo"
+    function gerarSlug(texto) {
+      return String(texto || "")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     }
 
-    function montarMidiaFundo(tela) {
-      const tipo = (tela.midia_tipo || "imagem").toLowerCase();
-      let novaUrl = tela.midia_url || ANIMACAO; // sem mídia = animação
-      const ehAnimacao = /animacao[^/]*\.html/i.test(novaUrl);
-      if (ehAnimacao) novaUrl = novaUrl.split("?")[0] + "?controlado=1&v=2";
-      const chaveAtual = ehAnimacao ? novaUrl : `${tipo}::${novaUrl}`;
-
-      if (chaveAtual === midiaAtualKey && document.getElementById("midia-fundo")) return;
-
-      midiaAtualKey = chaveAtual;
-      const antiga = document.getElementById("midia-fundo");
-      if (antiga) antiga.remove();
-
-      let elemento;
-      if (ehAnimacao || tipo === "html" || tipo === "iframe" || novaUrl.toLowerCase().endsWith(".html")) {
-        elemento = document.createElement("iframe");
-        elemento.src = novaUrl;
-        elemento.setAttribute("aria-hidden", "true");
-        elemento.addEventListener("load", () => { if (fundoVisivel) comandarFundo("entrar"); });
-      } else if (tipo === "video" || /\.(mp4|webm|ogg)$/i.test(novaUrl)) {
-        elemento = document.createElement("video");
-        elemento.src = novaUrl;
-        elemento.autoplay = true;
-        elemento.loop = true;
-        elemento.muted = true;
-        elemento.playsInline = true;
-      } else {
-        elemento = document.createElement("img");
-        elemento.src = novaUrl;
-        elemento.alt = tela.titulo || "Cardápio";
-      }
-
-      elemento.id = "midia-fundo";
-      palco.prepend(elemento);
+    function tipoMidia(url) {
+      const u = String(url || "").toLowerCase();
+      if (/\.(mp4|webm|ogg)(\?|$)/.test(u)) return "video";
+      if (/\.(png|jpe?g|gif|webp|svg)(\?|$)/.test(u)) return "imagem";
+      return "html";
     }
 
-    function renderizarTelaAtual() {
-      if (!telasDoPonto.length) return;
-      if (indiceTelaAtual >= telasDoPonto.length) indiceTelaAtual = 0;
-
-      const tela = telasDoPonto[indiceTelaAtual];
-      telaAtualId = tela.id;
-      tituloCategoria.textContent = tela.titulo || "CARDÁPIO";
-      let posicao = 1;
-      montarMidiaFundo(tela);
-
-      listaPrecos.innerHTML = "";
-      (tela.itens || []).forEach((item) => {
-        if (item.ativo === false || item.ativoNoPonto === false) return;
-
-        const linha = document.createElement("div");
-        linha.className = "linha-item";
-        linha.style.setProperty("--i", posicao++);
-
-        const nome = document.createElement("span");
-        nome.className = "nome-item";
-        nome.textContent = limparNomeProduto(item.nome);
-
-        const pontos = document.createElement("span");
-        pontos.className = "pontilhado";
-
-        const preco = document.createElement("span");
-        preco.className = "valor-item";
-        preco.textContent = formatarPrecoModelo(item.preco);
-
-        linha.appendChild(nome);
-        linha.appendChild(pontos);
-        linha.appendChild(preco);
-        listaPrecos.appendChild(linha);
-      });
-      // cascata: a lista toda entra em no máximo ~0,8s
-      conteudo.style.setProperty("--passo", `${Math.min(80, 600 / posicao)}ms`);
-      ajustarLetras();
+    function porOrdem(a, b) {
+      return (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome).localeCompare(String(b.nome));
     }
 
-    // maior letra que cabe na tela, sem cortar nomes nem preços
-    function ajustarLetras() {
-      const estilo = getComputedStyle(palco);
-      const altura = palco.clientHeight - parseFloat(estilo.paddingTop) - parseFloat(estilo.paddingBottom);
-      let tamanho = Math.floor(Math.min(window.innerHeight * 0.055, window.innerWidth * 0.031));
-      const cabe = () =>
-        conteudo.offsetHeight <= altura &&
-        [...listaPrecos.children].every((l) => l.scrollWidth <= l.clientWidth);
-
-      conteudo.style.setProperty("--fs", `${tamanho}px`);
-      while (tamanho > 12 && !cabe()) conteudo.style.setProperty("--fs", `${--tamanho}px`);
+    function nomePonto(id) {
+      const p = pontos.find((x) => x.id === id);
+      return p ? p.nome : id;
     }
 
-    function mostrarTela() {
-      clearTimeout(timerLoop);
-      if (!telasDoPonto.length) return;
-
-      renderizarTelaAtual();
-      void conteudo.offsetWidth; // garante que o estado "fora" foi aplicado
-      conteudo.classList.add("dentro");
-      fundoVisivel = true;
-      comandarFundo("entrar");
-
-      const segundos = Math.max(3, Number(telasDoPonto[indiceTelaAtual]?.duracao_seg) || 15);
-      timerLoop = setTimeout(esconderTela, TEMPO_ENTRADA + segundos * 1000);
+    function categoriaPorId(id) {
+      return categorias.find((c) => c.id === id);
     }
 
-    function esconderTela() {
-      conteudo.classList.remove("dentro");
-      fundoVisivel = false;
-      comandarFundo("sair");
-
-      timerLoop = setTimeout(() => {
-        indiceTelaAtual = indiceValidoAPartirDe(indiceTelaAtual + 1);
-        mostrarTela();
-      }, TEMPO_SAIDA);
-    }
-
-    // ---- carregamento dos dados ----
-    function agendarRecarga() {
-      clearTimeout(timerRecarga);
-      timerRecarga = setTimeout(carregarTudo, ESPERA_RECARGA_MS);
-    }
-
-    async function carregarTudo() {
-      if (carregando) {
-        recargaPendente = true;
-        return;
-      }
-      carregando = true;
+    function copiarTexto(texto) {
       try {
-        await carregarTudoInterno();
-      } finally {
-        carregando = false;
-        if (recargaPendente) {
-          recargaPendente = false;
-          agendarRecarga();
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(texto);
+          return true;
         }
-      }
-    }
-
-    async function carregarTudoInterno() {
-      const salvo = localStorage.getItem(cacheKey);
-      if (salvo && telasDoPonto.length === 0) {
-        try {
-          telasDoPonto = JSON.parse(salvo);
-          indiceTelaAtual = indiceValidoAPartirDe(calcularInicio(telasDoPonto.length));
-          mostrarTela();
-        } catch (_) {}
-      }
-
-      const { data: ponto, error: erroPonto } = await db
-        .from("pontos")
-        .select("*")
-        .eq("id", pontoId)
-        .single();
-
-      if (!ponto) {
-        // ponto salvo na TV que não existe mais: volta para a tela de escolha
-        if (erroPonto && erroPonto.code === "PGRST116") {
-          if (veioDoArmazenamento) {
-            try {
-              localStorage.removeItem(CHAVE_PONTO);
-              localStorage.removeItem(CHAVE_TV);
-              localStorage.removeItem(cacheKey);
-            } catch (_) {}
-            window.location.replace(window.location.pathname);
-            return;
-          }
-          avisoStatus.textContent = `Ponto "${pontoId}" não encontrado`;
-        } else {
-          avisoStatus.textContent = "Sem conexão com o servidor — mostrando o último cardápio salvo";
-        }
-        return;
-      }
-
-      // Os slides são as categorias; cada ponto mostra só os produtos que vende
-      const [resCats, resVinc] = await Promise.all([
-        db.from("categorias")
-          .select("id, nome, ordem, duracao_seg, midia_url, midia_tipo")
-          .eq("ativo", true)
-          .order("ordem", { ascending: true }),
-        db.from("ponto_produtos")
-          .select("ativo, produtos ( id, nome, preco, ativo, ordem, categoria_id )")
-          .eq("ponto_id", pontoId)
-          .eq("ativo", true)
-      ]);
-
-      if (resCats.error || resVinc.error) {
-        avisoStatus.textContent = "Sem conexão com o servidor — mostrando o último cardápio salvo";
-        return;
-      }
-
-      const porCategoria = {};
-      (resVinc.data || []).forEach((v) => {
-        const p = v.produtos;
-        if (!p || p.ativo === false || !p.categoria_id) return;
-        if (!porCategoria[p.categoria_id]) porCategoria[p.categoria_id] = [];
-        porCategoria[p.categoria_id].push(p);
-      });
-
-      const novasTelas = [];
-      (resCats.data || []).forEach((c) => {
-        const lista = (porCategoria[c.id] || []).sort((a, b) =>
-          (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome).localeCompare(String(b.nome))
-        );
-        if (!lista.length) return; // categoria sem produto neste ponto: o slide não aparece
-        novasTelas.push({
-          id: c.id,
-          titulo: c.nome,
-          midia_url: c.midia_url,
-          midia_tipo: c.midia_tipo,
-          duracao_seg: c.duracao_seg,
-          ordem: c.ordem,
-          itens: lista.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco, ativo: true, ativoNoPonto: true }))
-        });
-      });
-
-      if (novasTelas.length === 0) { // nada para mostrar: limpa a tela
-        clearTimeout(timerLoop);
-        timerLoop = null;
-        telasDoPonto = [];
-        try { localStorage.removeItem(cacheKey); } catch (_) {}
-        conteudo.classList.remove("dentro");
-        comandarFundo("sair");
-        avisoStatus.textContent = `Nenhum produto visível em ${ponto.nome}`;
-        return;
-      }
-
-      const idAtual = telaAtualId;
-      telasDoPonto = novasTelas;
-
-      try { localStorage.setItem(cacheKey, JSON.stringify(telasDoPonto)); } catch (_) {}
-
-      if (!timerLoop) {
-        // primeira vez: entra animando, já no slide inicial desta TV
-        indiceTelaAtual = indiceValidoAPartirDe(calcularInicio(telasDoPonto.length));
-        mostrarTela();
-      } else {
-        // já rodando: continua no mesmo slide e só atualiza o conteúdo (preço, ocultar/exibir)
-        const i = telasDoPonto.findIndex((t) => t.id === idAtual);
-        indiceTelaAtual = i >= 0 ? i : indiceValidoAPartirDe(0);
-        renderizarTelaAtual();
-      }
-
-      avisoStatus.textContent = `${ponto.nome} • TV ${tvNumero} • Ao vivo`;
-    }
-
-    function iniciarRealtime() {
-      db.channel(`canal-${pontoId}-tv${tvNumero}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "produtos" }, agendarRecarga)
-        .on("postgres_changes", { event: "*", schema: "public", table: "categorias" }, agendarRecarga)
-        .on("postgres_changes", { event: "*", schema: "public", table: "ponto_produtos", filter: "ponto_id=eq." + pontoId }, agendarRecarga)
-        .subscribe();
-    }
-
-    // ---- tela de escolha do ponto e da TV ----
-    async function mostrarSelecao() {
-      selecaoAtiva = true;
-      selecao.classList.add("ativo");
-      avisoStatus.style.display = "none";
-      selTitulo.textContent = "Escolha o ponto";
-      selBusca.style.display = "";
-      selBusca.value = "";
-      selGrade.innerHTML = "Carregando pontos...";
-
-      const { data, error } = await db.from("pontos").select("id, nome").order("nome");
-      if (error || !data) {
-        selGrade.textContent = "Sem conexão com o servidor. Verifique a internet da TV e recarregue a página.";
-        return;
-      }
-      pontosLista = data;
-      desenharPontos();
-    }
-
-    function criarBotaoSelecao(texto, aoClicar) {
-      const botao = document.createElement("button");
-      botao.type = "button";
-      botao.className = "sel-botao";
-      botao.textContent = texto;
-      botao.addEventListener("click", aoClicar);
-      return botao;
-    }
-
-    function desenharPontos() {
-      const termo = selBusca.value.trim().toLowerCase();
-      selGrade.innerHTML = "";
-
-      pontosLista
-        .filter((p) => String(p.nome).toLowerCase().indexOf(termo) >= 0)
-        .forEach((p) => {
-          selGrade.appendChild(criarBotaoSelecao(p.nome, () => desenharTvs(p)));
-        });
-
-      if (!selGrade.children.length) {
-        selGrade.textContent = "Nenhum ponto encontrado.";
-        return;
-      }
-      if (document.activeElement !== selBusca) selGrade.querySelector("button").focus();
-    }
-
-    function desenharTvs(ponto) {
-      selTitulo.textContent = `${ponto.nome} — qual TV é esta?`;
-      selBusca.style.display = "none";
-      selGrade.innerHTML = "";
-
-      for (let n = 1; n <= MAX_TVS_NA_SELECAO; n++) {
-        selGrade.appendChild(criarBotaoSelecao(`TV ${n}`, () => salvarEscolha(ponto.id, n)));
-      }
-      selGrade.appendChild(
-        criarBotaoSelecao("← Voltar", () => {
-          selTitulo.textContent = "Escolha o ponto";
-          selBusca.style.display = "";
-          desenharPontos();
-        })
-      );
-      selGrade.querySelector("button").focus();
-    }
-
-    function salvarEscolha(id, n) {
-      try {
-        localStorage.setItem(CHAVE_PONTO, id);
-        localStorage.setItem(CHAVE_TV, String(n));
       } catch (_) {}
-      // vai para o endereço com ponto e TV, que funciona mesmo se a TV não guardar dados
-      window.location.href =
-        window.location.pathname + "?ponto=" + encodeURIComponent(id) + "&tv=" + n;
+      try { // servidor interno em http: a API nova não funciona, usa o método antigo
+        const t = document.createElement("textarea");
+        t.value = texto;
+        t.style.position = "fixed";
+        t.style.opacity = "0";
+        document.body.appendChild(t);
+        t.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(t);
+        if (ok) return true;
+      } catch (_) {}
+      window.prompt("Copie o link (Ctrl+C):", texto);
+      return false;
     }
 
-    selBusca.addEventListener("input", desenharPontos);
+    function urlTv(pontoId, tv) {
+      const u = new URL("tv.html", window.location.href);
+      u.search = "";
+      u.hash = "";
+      u.searchParams.set("ponto", pontoId);
+      u.searchParams.set("tv", String(tv));
+      return u.toString();
+    }
 
-    // setas do controle remoto: move o foco entre os botões
-    document.addEventListener("keydown", (e) => {
-      if (!selecaoAtiva) return;
-      const direcoes = {
-        ArrowLeft: [-1, 0],
-        ArrowRight: [1, 0],
-        ArrowUp: [0, -1],
-        ArrowDown: [0, 1]
-      };
-      const d = direcoes[e.key];
-      if (!d) return;
-
-      const botoes = [...selecao.querySelectorAll("button")];
-      if (!botoes.length) return;
-      const atual = document.activeElement;
-      if (botoes.indexOf(atual) < 0) {
-        if (atual === selBusca && e.key !== "ArrowDown") return; // deixa o cursor andar no campo de busca
-        botoes[0].focus();
-        e.preventDefault();
-        return;
+    // O Supabase devolve no máximo 1000 linhas por vez: busca em páginas
+    async function buscarTudo(tabela, colunas, ordenarPor) {
+      const tamanho = 1000;
+      let de = 0;
+      let todos = [];
+      for (;;) {
+        let q = db.from(tabela).select(colunas);
+        (ordenarPor || []).forEach((c) => { q = q.order(c, { ascending: true }); });
+        const { data, error } = await q.range(de, de + tamanho - 1);
+        if (error) throw error;
+        todos = todos.concat(data || []);
+        if (!data || data.length < tamanho) break;
+        de += tamanho;
       }
+      return todos;
+    }
 
-      const r = atual.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      let melhor = null;
-      let melhorDist = Infinity;
+    async function upsertVinculos(linhas) {
+      for (let i = 0; i < linhas.length; i += 500) {
+        const { error } = await db
+          .from("ponto_produtos")
+          .upsert(linhas.slice(i, i + 500), { onConflict: "ponto_id,produto_id" });
+        if (error) return error;
+      }
+      return null;
+    }
 
-      botoes.forEach((b) => {
-        if (b === atual) return;
-        const rb = b.getBoundingClientRect();
-        const dx = rb.left + rb.width / 2 - cx;
-        const dy = rb.top + rb.height / 2 - cy;
-        if (d[0] && Math.sign(dx) !== d[0]) return;
-        if (d[1] && Math.sign(dy) !== d[1]) return;
-        const dist = d[0] ? Math.abs(dx) + Math.abs(dy) * 3 : Math.abs(dy) + Math.abs(dx) * 3;
-        if (dist < melhorDist) {
-          melhorDist = dist;
-          melhor = b;
-        }
+    function setVinculo(produtoId, pontoId, ativo) {
+      if (!vinculos.has(produtoId)) vinculos.set(produtoId, new Map());
+      vinculos.get(produtoId).set(pontoId, ativo);
+    }
+
+    function vinculoAtivo(produtoId, pontoId) {
+      const m = vinculos.get(produtoId);
+      return !!(m && m.get(pontoId) === true);
+    }
+
+    // ---------- abas ----------
+    document.querySelectorAll(".aba").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".aba").forEach((x) => x.classList.toggle("ativa", x === b));
+        document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== "aba-" + b.dataset.aba; });
       });
-
-      if (melhor) {
-        melhor.focus();
-        e.preventDefault();
-      }
     });
 
-    window.addEventListener("resize", ajustarLetras);
-    document.fonts.ready.then(ajustarLetras);
-
-    // ---- início ----
-    if (!emReset) {
-      if (!pontoId) {
-        mostrarSelecao();
-      } else {
-        carregarTudo();
-        iniciarRealtime();
-        setInterval(carregarTudo, ATUALIZACAO_SEGURANCA_MS);
-        window.addEventListener("online", agendarRecarga);
+    // ---------- carregar tudo ----------
+    async function carregarDados() {
+      try {
+        const [p, c, pr, v] = await Promise.all([
+          buscarTudo("pontos", "*", ["id"]),
+          buscarTudo("categorias", "*", ["id"]),
+          buscarTudo("produtos", "id, nome, preco, ativo, categoria_id, ordem", ["id"]),
+          buscarTudo("ponto_produtos", "ponto_id, produto_id, ativo", ["ponto_id", "produto_id"])
+        ]);
+        pontos = p.slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+        categorias = c.slice().sort(porOrdem);
+        produtos = pr;
+        vinculos = new Map();
+        v.forEach((l) => setVinculo(String(l.produto_id), l.ponto_id, l.ativo !== false));
+      } catch (e) {
+        mostrarAviso(
+          "Erro ao carregar: " + (e && e.message ? e.message : e) +
+            " — o SQL de migração já foi rodado no Supabase?",
+          true
+        );
+        $("lista-itens").textContent = "Não foi possível carregar os dados.";
+        return;
       }
+      renderTudo();
     }
+
+    function renderTudo() {
+      preencherSelects();
+      renderPontosCadastro();
+      renderCategorias();
+      renderPontos();
+      renderProdutos();
+    }
+
+    function preencherSelects() {
+      const guardar = (el) => el.value;
+
+      // categoria do cadastro de produto
+      const selCat = $("novo-categoria");
+      const catAtual = guardar(selCat);
+      selCat.innerHTML =
+        `<option value="">Escolha a categoria...</option>` +
+        categorias.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}${c.ativo === false ? " (desativada)" : ""}</option>`).join("") +
+        `<option value="__nova__">➕ Criar nova categoria...</option>`;
+      if ([...selCat.options].some((o) => o.value === catAtual)) selCat.value = catAtual;
+      $("nova-categoria-nome").hidden = selCat.value !== "__nova__";
+
+      // filtros da lista
+      const fp = $("filtro-ponto");
+      const pontoAtual = guardar(fp);
+      fp.innerHTML =
+        `<option value="">Todos os pontos de venda</option>` +
+        pontos.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join("");
+      if ([...fp.options].some((o) => o.value === pontoAtual)) fp.value = pontoAtual;
+
+      const fc = $("filtro-categoria");
+      const filtroAtual = guardar(fc);
+      fc.innerHTML =
+        `<option value="">Todas as categorias</option>` +
+        categorias.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("") +
+        `<option value="__sem__">(sem categoria)</option>`;
+      if ([...fc.options].some((o) => o.value === filtroAtual)) fc.value = filtroAtual;
+
+      // modelo do ponto novo
+      const sm = $("ponto-modelo");
+      const modeloAtual = guardar(sm);
+      sm.innerHTML =
+        `<option value="">Começar sem produtos</option>` +
+        pontos.map((p) => `<option value="${esc(p.id)}">Copiar de: ${esc(p.nome)}</option>`).join("");
+      if ([...sm.options].some((o) => o.value === modeloAtual)) sm.value = modeloAtual;
+    }
+
+    // ---------- cadastro de produto ----------
+    function renderPontosCadastro() {
+      const estado = {};
+      document.querySelectorAll(".chk-ponto-input").forEach((c) => { estado[c.value] = c.checked; });
+
+      $("novo-pontos").innerHTML = pontos.length
+        ? `<div class="pontos-grid">` +
+          pontos.map((p) => {
+            const marcado = p.id in estado ? estado[p.id] : true;
+            return `<label class="chk-tela chk-ponto">
+              <input type="checkbox" class="chk-ponto-input" value="${esc(p.id)}" ${marcado ? "checked" : ""} />
+              ${esc(p.nome)}
+            </label>`;
+          }).join("") + `</div>`
+        : `<span class="sem-telas">Nenhum ponto cadastrado. Crie um na aba Pontos.</span>`;
+      aplicarBuscaPonto();
+    }
+
+    function aplicarBuscaPonto() {
+      const termo = $("busca-ponto").value.trim().toLowerCase();
+      document.querySelectorAll(".chk-ponto").forEach((l) => {
+        l.style.display = l.textContent.toLowerCase().includes(termo) ? "" : "none";
+      });
+    }
+
+    function marcarPontosVisiveis(valor) {
+      document.querySelectorAll(".chk-ponto").forEach((l) => {
+        if (l.style.display !== "none") l.querySelector("input").checked = valor;
+      });
+    }
+
+    $("busca-ponto").addEventListener("input", aplicarBuscaPonto);
+    $("btn-todos-pontos").addEventListener("click", () => marcarPontosVisiveis(true));
+    $("btn-nenhum-ponto").addEventListener("click", () => marcarPontosVisiveis(false));
+    $("novo-categoria").addEventListener("change", () => {
+      $("nova-categoria-nome").hidden = $("novo-categoria").value !== "__nova__";
+      if (!$("nova-categoria-nome").hidden) $("nova-categoria-nome").focus();
+    });
+
+    $("form-novo-produto").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("btn-cadastrar");
+
+      const info = normalizarNome($("novo-nome").value);
+      const preco = parsePreco($("novo-preco").value);
+
+      if (!info) {
+        mostrarAviso("Digite o nome do produto.", true);
+        return;
+      }
+      if (isNaN(preco) || preco <= 0) {
+        mostrarAviso("Informe um preço válido (ex: 250,00).", true);
+        return;
+      }
+
+      // categoria: existente ou nova
+      let categoriaId = $("novo-categoria").value;
+      let nomeNovaCategoria = "";
+      if (categoriaId === "__nova__") {
+        nomeNovaCategoria = limparTexto($("nova-categoria-nome").value).toUpperCase();
+        const slug = gerarSlug(nomeNovaCategoria);
+        if (!nomeNovaCategoria || !slug) {
+          mostrarAviso("Digite o nome da nova categoria.", true);
+          return;
+        }
+        const jaTem = categorias.find((c) => c.id === slug || c.nome === nomeNovaCategoria);
+        if (jaTem) {
+          categoriaId = jaTem.id;
+          nomeNovaCategoria = "";
+        } else {
+          categoriaId = slug;
+        }
+      }
+      if (!categoriaId) {
+        mostrarAviso("Escolha a categoria do produto.", true);
+        return;
+      }
+
+      const marcados = [...document.querySelectorAll(".chk-ponto-input:checked")].map((c) => c.value);
+      if (!marcados.length &&
+          !confirm("Nenhum ponto está marcado: o produto será cadastrado, mas não vai aparecer em nenhuma TV. Continuar?")) {
+        return;
+      }
+
+      // nome repetido (compara o nome inteiro, ignorando maiúsculas e espaços extras)
+      const repetido = produtos.find((p) => limparTexto(p.nome).toUpperCase() === info.nome);
+      if (repetido) {
+        mostrarAviso(`Já existe um produto chamado "${repetido.nome}".`, true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+      const liberar = () => { btn.disabled = false; btn.textContent = "+ Cadastrar"; };
+
+      // 1) categoria nova
+      if (nomeNovaCategoria) {
+        const ordemCat = Math.max(0, ...categorias.map((c) => Number(c.ordem) || 0)) + 1;
+        const { error } = await db.from("categorias").insert([{
+          id: categoriaId, nome: nomeNovaCategoria, ordem: ordemCat,
+          duracao_seg: DURACAO_PADRAO, midia_url: ANIMACAO_PADRAO, midia_tipo: "html", ativo: true
+        }]);
+        if (error) {
+          liberar();
+          mostrarAviso(`Erro ao criar a categoria: ${error.message}. Nada foi cadastrado.`, true);
+          return;
+        }
+      }
+
+      // 2) produto (o ID nasce sozinho no Supabase, seguindo a ordem)
+      const ordemProduto =
+        Math.max(0, ...produtos.filter((p) => p.categoria_id === categoriaId).map((p) => Number(p.ordem) || 0)) + 1;
+      const { data: criado, error: erroProduto } = await db
+        .from("produtos")
+        .insert([{ nome: info.nome, preco, ativo: true, categoria_id: categoriaId, ordem: ordemProduto }])
+        .select("id, nome")
+        .single();
+
+      if (erroProduto || !criado) {
+        liberar();
+        const msg = (erroProduto && erroProduto.message) || "verifique as permissões RLS";
+        if (/null value/i.test(msg) && /\bid\b/i.test(msg)) {
+          mostrarAviso("O banco ainda não gera o ID automático. Rode o comando SQL da sequência no Supabase.", true);
+        } else {
+          mostrarAviso(`Erro ao cadastrar produto: ${msg}` + (nomeNovaCategoria ? " (a categoria nova foi criada, vazia)." : ""), true);
+        }
+        if (nomeNovaCategoria) await carregarDados();
+        return;
+      }
+
+      // 3) vínculo com os pontos marcados
+      const produtoId = String(criado.id);
+      const erroVinculo = await upsertVinculos(
+        marcados.map((pid) => ({ ponto_id: pid, produto_id: produtoId, ativo: true }))
+      );
+      if (erroVinculo) {
+        liberar();
+        mostrarAviso(`Produto "${info.nome}" criado (ID ${produtoId}), mas houve erro ao ligar aos pontos: ${erroVinculo.message}`, true);
+        await carregarDados();
+        return;
+      }
+
+      // 4) conferência: lê de volta do banco onde o produto aparece
+      const { data: conf, error: erroConf } = await db
+        .from("ponto_produtos").select("ponto_id").eq("produto_id", produtoId).eq("ativo", true);
+      liberar();
+
+      const cat = nomeNovaCategoria || (categoriaPorId(categoriaId) || {}).nome || categoriaId;
+      if (erroConf) {
+        mostrarAviso(`"${info.nome}" cadastrado (ID ${produtoId}), mas não consegui conferir os pontos: ${erroConf.message}`, true);
+      } else if ((conf || []).length !== marcados.length) {
+        mostrarAviso(`ATENÇÃO: "${info.nome}" (ID ${produtoId}) aparece em ${(conf || []).length} ponto(s), mas você marcou ${marcados.length}. Confira na lista.`, true);
+      } else {
+        const fora = pontos.filter((p) => !marcados.includes(p.id));
+        mostrarAviso(
+          `✔ "${info.nome}" (ID ${produtoId}) em ${cat}: aparece em ${marcados.length} ponto(s)` +
+            (fora.length
+              ? `; não aparece em ${fora.length}` + (fora.length <= 4 ? ` (${fora.map((p) => p.nome).join(", ")})` : "") + "."
+              : ".")
+        );
+      }
+
+      $("novo-nome").value = "";
+      $("novo-preco").value = "";
+      $("nova-categoria-nome").value = "";
+      $("novo-categoria").value = "";
+      document.querySelectorAll(".chk-ponto-input").forEach((c) => { c.checked = true; });
+      $("busca-ponto").value = "";
+      await carregarDados();
+    });
+
+    // ---------- lista de produtos ----------
+    function produtosFiltrados() {
+      const termo = $("busca").value.trim().toLowerCase();
+      const pontoSel = $("filtro-ponto").value;
+      const catSel = $("filtro-categoria").value;
+      const ordemCat = new Map(categorias.map((c, i) => [c.id, i]));
+
+      return produtos
+        .filter((p) => {
+          if (!(p.nome || "").toLowerCase().includes(termo)) return false;
+          if (catSel === "__sem__" && p.categoria_id) return false;
+          if (catSel && catSel !== "__sem__" && p.categoria_id !== catSel) return false;
+          // com um ponto filtrado a lista mostra também o que ele ainda NÃO vende (para poder exibir)
+          return true;
+        })
+        .sort((a, b) => {
+          const ia = ordemCat.has(a.categoria_id) ? ordemCat.get(a.categoria_id) : 9999;
+          const ib = ordemCat.has(b.categoria_id) ? ordemCat.get(b.categoria_id) : 9999;
+          return ia - ib || porOrdem(a, b);
+        });
+    }
+
+    function tagsDoProduto(prod, pontoSel) {
+      const mapa = vinculos.get(String(prod.id)) || new Map();
+      const vendem = [];
+      const ocultos = [];
+      mapa.forEach((ativo, pid) => (ativo ? vendem : ocultos).push(pid));
+      const nomes = (ids) => ids.map(nomePonto).sort((a, b) => String(a).localeCompare(String(b)));
+
+      const cat = categoriaPorId(prod.categoria_id);
+      let html = cat
+        ? `<span class="tag tag-cat">${esc(cat.nome)}</span>`
+        : `<span class="tag tag-oculto" style="text-decoration:none">sem categoria</span>`;
+
+      if (!vendem.length) {
+        html += `<span class="tag">Não aparece em nenhum ponto</span>`;
+      } else if (vendem.length <= 8) {
+        // o ponto filtrado vai primeiro
+        const ordenados = vendem.slice().sort((a, b) => (b === pontoSel) - (a === pontoSel) || String(nomePonto(a)).localeCompare(String(nomePonto(b))));
+        html += ordenados.map((pid) => `<span class="tag">${esc(nomePonto(pid))}</span>`).join("");
+      } else {
+        const faltam = pontos.filter((p) => !vendem.includes(p.id)).map((p) => p.nome);
+        html += `<span class="tag" title="${esc(faltam.length ? "Não aparece em: " + faltam.join(", ") : "Aparece em todos")}">Aparece em ${vendem.length} de ${pontos.length} pontos</span>`;
+      }
+      if (ocultos.length) {
+        html += `<span class="tag tag-oculto" title="${esc(nomes(ocultos).join(", "))}">oculto em ${ocultos.length}</span>`;
+      }
+      return html;
+    }
+
+    function renderProdutos() {
+      const lista = $("lista-itens");
+      const pontoSel = $("filtro-ponto").value;
+      const nomePontoSel = pontoSel ? nomePonto(pontoSel) : "";
+      const filtrados = produtosFiltrados();
+
+      // barra de ações em lote (só com um ponto filtrado)
+      $("barra-lote").hidden = !pontoSel;
+      if (pontoSel) $("texto-lote").textContent = `Em ${nomePontoSel}, para os ${filtrados.length} produto(s) listados:`;
+
+      const visiveisNoPonto = pontoSel ? filtrados.filter((p) => vinculoAtivo(String(p.id), pontoSel)).length : 0;
+      $("contagem").textContent =
+        `${filtrados.length} produto(s)` +
+        (pontoSel ? ` — ${visiveisNoPonto} aparecendo em ${nomePontoSel}` : "") +
+        (filtrados.length > LIMITE_CARDS ? ` — mostrando os ${LIMITE_CARDS} primeiros, refine a busca` : "");
+
+      if (!filtrados.length) {
+        lista.innerHTML = "<p>Nenhum produto encontrado.</p>";
+        return;
+      }
+
+      lista.innerHTML = "";
+      filtrados.slice(0, LIMITE_CARDS).forEach((prod) => {
+        const pid = String(prod.id);
+        const visivel = !pontoSel || vinculoAtivo(pid, pontoSel);
+        const semCategoria = !categoriaPorId(prod.categoria_id);
+
+        const card = document.createElement("div");
+        card.className = "card-item" + (!visivel ? " oculto-no-ponto" : "");
+
+        const badge = !visivel
+          ? `<span class="badge-oculto">NÃO APARECE EM ${esc(nomePontoSel.toUpperCase())}</span>`
+          : semCategoria ? `<span class="badge-aviso">ESCOLHA UMA CATEGORIA</span>` : "";
+
+        const opcoesCat =
+          `<option value="">(sem categoria)</option>` +
+          categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === prod.categoria_id ? "selected" : ""}>${esc(c.nome)}</option>`).join("");
+
+        const botaoPonto = pontoSel
+          ? `<button type="button" class="${visivel ? "btn-ocultar" : "btn-exibir"} btn-ponto">${visivel ? "Ocultar" : "Exibir"}</button>`
+          : "";
+
+        card.innerHTML = `
+          <div class="info-item">
+            <strong>${esc(prod.nome)}${badge}</strong>
+            <div class="tags-pontos">${tagsDoProduto(prod, pontoSel)}</div>
+          </div>
+          <div class="acoes-preco">
+            <select class="sel-cat" title="Categoria">${opcoesCat}</select>
+            <label class="mini-label">ordem<input type="number" min="1" class="input-ordem" value="${Number(prod.ordem) || 1}" /></label>
+            <span>R$</span>
+            <input type="number" step="0.01" class="input-preco" value="${Number(prod.preco).toFixed(2)}" />
+            <button type="button" class="btn-salvar">Salvar</button>
+            ${botaoPonto}
+          </div>`;
+
+        const botaoSalvar = card.querySelector(".btn-salvar");
+        botaoSalvar.addEventListener("click", async () => {
+          const novoPreco = parsePreco(card.querySelector(".input-preco").value);
+          const novaOrdem = Math.max(1, parseInt(card.querySelector(".input-ordem").value || "1", 10) || 1);
+          const novaCat = card.querySelector(".sel-cat").value || null;
+          if (isNaN(novoPreco) || novoPreco < 0) {
+            mostrarAviso("Digite um valor válido.", true);
+            return;
+          }
+          botaoSalvar.disabled = true;
+          botaoSalvar.textContent = "Salvando...";
+          const { error } = await db.from("produtos")
+            .update({ preco: novoPreco, ordem: novaOrdem, categoria_id: novaCat })
+            .eq("id", prod.id);
+          botaoSalvar.disabled = false;
+          botaoSalvar.textContent = "Salvar";
+          if (error) {
+            mostrarAviso("Erro ao atualizar: " + error.message, true);
+            return;
+          }
+          const mudouCat = prod.categoria_id !== novaCat;
+          prod.preco = novoPreco;
+          prod.ordem = novaOrdem;
+          prod.categoria_id = novaCat;
+          mostrarAviso(`"${prod.nome}" atualizado para R$ ${novoPreco.toFixed(2).replace(".", ",")} em todas as TVs!` +
+            (mudouCat ? " Categoria alterada." : ""));
+          if (mudouCat) renderProdutos();
+        });
+
+        const botaoVis = card.querySelector(".btn-ponto");
+        if (botaoVis) {
+          botaoVis.addEventListener("click", async () => {
+            const novoStatus = !visivel;
+            botaoVis.disabled = true;
+            const erro = await upsertVinculos([{ ponto_id: pontoSel, produto_id: pid, ativo: novoStatus }]);
+            if (erro) {
+              botaoVis.disabled = false;
+              mostrarAviso("Erro ao alterar visibilidade no ponto: " + erro.message, true);
+              return;
+            }
+            setVinculo(pid, pontoSel, novoStatus);
+            renderProdutos();
+            mostrarAviso(novoStatus
+              ? `"${prod.nome}" passou a aparecer em ${nomePontoSel}.`
+              : `"${prod.nome}" foi ocultado apenas em ${nomePontoSel}.`);
+          });
+        }
+
+        lista.appendChild(card);
+      });
+    }
+
+    async function aplicarEmLote(visivel) {
+      const pontoSel = $("filtro-ponto").value;
+      if (!pontoSel) return;
+      const alvo = produtosFiltrados().filter((p) => vinculoAtivo(String(p.id), pontoSel) !== visivel);
+      if (!alvo.length) {
+        mostrarAviso(visivel ? "Todos os listados já aparecem neste ponto." : "Todos os listados já estão ocultos neste ponto.");
+        return;
+      }
+      const verbo = visivel ? "EXIBIR" : "OCULTAR";
+      if (!confirm(`${verbo} ${alvo.length} produto(s) em ${nomePonto(pontoSel)}?`)) return;
+
+      const erro = await upsertVinculos(alvo.map((p) => ({ ponto_id: pontoSel, produto_id: String(p.id), ativo: visivel })));
+      if (erro) {
+        mostrarAviso("Erro na alteração em lote: " + erro.message, true);
+        return;
+      }
+      alvo.forEach((p) => setVinculo(String(p.id), pontoSel, visivel));
+      renderProdutos();
+      mostrarAviso(`${alvo.length} produto(s) ${visivel ? "agora aparecem" : "foram ocultados"} em ${nomePonto(pontoSel)}.`);
+    }
+
+    $("btn-lote-exibir").addEventListener("click", () => aplicarEmLote(true));
+    $("btn-lote-ocultar").addEventListener("click", () => aplicarEmLote(false));
+    $("busca").addEventListener("input", renderProdutos);
+    $("filtro-ponto").addEventListener("change", renderProdutos);
+    $("filtro-categoria").addEventListener("change", renderProdutos);
+
+    // ---------- categorias ----------
+    function renderCategorias() {
+      const lista = $("lista-categorias");
+      if (!categorias.length) {
+        lista.innerHTML = "<p>Nenhuma categoria ainda. Crie a primeira acima.</p>";
+        return;
+      }
+      lista.innerHTML = "";
+      categorias.forEach((cat) => {
+        const qtd = produtos.filter((p) => p.categoria_id === cat.id).length;
+        const card = document.createElement("div");
+        card.className = "card-item" + (cat.ativo === false ? " oculto-no-ponto" : "");
+        card.innerHTML = `
+          <div class="linha-cat" style="width:100%">
+            <div class="campos">
+              <label class="mini-label">nome<input type="text" class="cat-nome" value="${esc(cat.nome)}" style="min-width:200px" /></label>
+              <label class="mini-label">ordem do slide<input type="number" min="1" class="cat-ordem input-ordem" value="${Number(cat.ordem) || 1}" /></label>
+              <label class="mini-label">segundos<input type="number" min="3" class="cat-duracao input-ordem" value="${Number(cat.duracao_seg) || DURACAO_PADRAO}" /></label>
+              <label class="mini-label">animação<input type="text" class="cat-midia" value="${esc(cat.midia_url || ANIMACAO_PADRAO)}" style="min-width:150px" /></label>
+              <label class="chk-inline"><input type="checkbox" class="cat-ativo" ${cat.ativo === false ? "" : "checked"} /> ativa</label>
+              <button type="button" class="btn-salvar">Salvar</button>
+            </div>
+            <div class="link-tv">${qtd} produto(s) nesta categoria</div>
+          </div>`;
+
+        const botao = card.querySelector(".btn-salvar");
+        botao.addEventListener("click", async () => {
+          const nome = limparTexto(card.querySelector(".cat-nome").value).toUpperCase();
+          if (!nome) { mostrarAviso("A categoria precisa de um nome.", true); return; }
+          const outra = categorias.find((c) => c.id !== cat.id && c.nome === nome);
+          if (outra) { mostrarAviso(`Já existe outra categoria chamada ${nome}.`, true); return; }
+          const midia = limparTexto(card.querySelector(".cat-midia").value) || ANIMACAO_PADRAO;
+          const dados = {
+            nome,
+            ordem: Math.max(1, parseInt(card.querySelector(".cat-ordem").value || "1", 10) || 1),
+            duracao_seg: Math.max(3, parseInt(card.querySelector(".cat-duracao").value || "12", 10) || DURACAO_PADRAO),
+            midia_url: midia,
+            midia_tipo: tipoMidia(midia),
+            ativo: card.querySelector(".cat-ativo").checked
+          };
+          botao.disabled = true;
+          botao.textContent = "Salvando...";
+          const { error } = await db.from("categorias").update(dados).eq("id", cat.id);
+          botao.disabled = false;
+          botao.textContent = "Salvar";
+          if (error) { mostrarAviso("Erro ao salvar a categoria: " + error.message, true); return; }
+          Object.assign(cat, dados);
+          categorias.sort(porOrdem);
+          renderTudo();
+          mostrarAviso(`Categoria ${nome} salva. A TV atualiza sozinha.`);
+        });
+        lista.appendChild(card);
+      });
+    }
+
+    $("form-nova-categoria").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nome = limparTexto($("cat-nome").value).toUpperCase();
+      const slug = gerarSlug(nome);
+      const duracao = Math.max(3, parseInt($("cat-duracao").value || "12", 10) || DURACAO_PADRAO);
+      if (!nome || !slug) { mostrarAviso("Digite o nome da categoria.", true); return; }
+      if (categorias.some((c) => c.id === slug || c.nome === nome)) {
+        mostrarAviso(`A categoria ${nome} já existe.`, true);
+        return;
+      }
+      const btn = $("btn-criar-categoria");
+      btn.disabled = true;
+      const ordem = Math.max(0, ...categorias.map((c) => Number(c.ordem) || 0)) + 1;
+      const { error } = await db.from("categorias").insert([{
+        id: slug, nome, ordem, duracao_seg: duracao,
+        midia_url: ANIMACAO_PADRAO, midia_tipo: "html", ativo: true
+      }]);
+      btn.disabled = false;
+      if (error) { mostrarAviso("Erro ao criar a categoria: " + error.message, true); return; }
+      $("cat-nome").value = "";
+      mostrarAviso(`✔ Categoria ${nome} criada (slide ${ordem}). Agora escolha ela ao cadastrar produtos.`);
+      await carregarDados();
+    });
+
+    // ---------- pontos ----------
+    function renderPontos() {
+      const lista = $("lista-pontos");
+      const termo = $("busca-lista-pontos").value.trim().toLowerCase();
+      const visiveis = new Map();
+      vinculos.forEach((mapa) => mapa.forEach((ativo, pid) => {
+        if (ativo) visiveis.set(pid, (visiveis.get(pid) || 0) + 1);
+      }));
+
+      const filtrados = pontos.filter((p) => String(p.nome).toLowerCase().includes(termo));
+      if (!filtrados.length) {
+        lista.innerHTML = "<p>Nenhum ponto encontrado.</p>";
+        return;
+      }
+      lista.innerHTML = "";
+      filtrados.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "card-item";
+        card.innerHTML = `
+          <div class="linha-cat" style="width:100%">
+            <div class="campos">
+              <label class="mini-label">nome<input type="text" class="ponto-nome-edit" value="${esc(p.nome)}" style="min-width:240px" /></label>
+              <button type="button" class="btn-salvar">Salvar nome</button>
+              <button type="button" class="btn-neutro btn-link1">Copiar link TV 1</button>
+              <button type="button" class="btn-neutro btn-link2">Copiar link TV 2</button>
+            </div>
+            <div class="link-tv">${visiveis.get(p.id) || 0} produto(s) aparecendo • id: ${esc(p.id)} • ${esc(urlTv(p.id, 1))}</div>
+          </div>`;
+
+        const botao = card.querySelector(".btn-salvar");
+        botao.addEventListener("click", async () => {
+          const nome = limparTexto(card.querySelector(".ponto-nome-edit").value);
+          if (!nome) { mostrarAviso("O ponto precisa de um nome.", true); return; }
+          botao.disabled = true;
+          const { error } = await db.from("pontos").update({ nome }).eq("id", p.id);
+          botao.disabled = false;
+          if (error) { mostrarAviso("Erro ao renomear: " + error.message, true); return; }
+          p.nome = nome;
+          pontos.sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+          renderTudo();
+          mostrarAviso(`Ponto renomeado para ${nome}.`);
+        });
+        card.querySelector(".btn-link1").addEventListener("click", () => {
+          if (copiarTexto(urlTv(p.id, 1))) mostrarAviso("Link da TV 1 copiado.");
+        });
+        card.querySelector(".btn-link2").addEventListener("click", () => {
+          if (copiarTexto(urlTv(p.id, 2))) mostrarAviso("Link da TV 2 copiado.");
+        });
+        lista.appendChild(card);
+      });
+    }
+
+    $("busca-lista-pontos").addEventListener("input", renderPontos);
+
+    $("form-novo-ponto").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nome = limparTexto($("ponto-nome").value);
+      const id = gerarSlug(nome);
+      const modelo = $("ponto-modelo").value;
+      if (!nome || !id) { mostrarAviso("Digite o nome do ponto.", true); return; }
+      if (pontos.some((p) => p.id === id || String(p.nome).toLowerCase() === nome.toLowerCase())) {
+        mostrarAviso(`Já existe um ponto parecido com "${nome}".`, true);
+        return;
+      }
+
+      const btn = $("btn-criar-ponto");
+      btn.disabled = true;
+      const { error } = await db.from("pontos").insert([{ id, nome }]);
+      if (error) {
+        btn.disabled = false;
+        mostrarAviso("Erro ao criar o ponto: " + error.message, true);
+        return;
+      }
+
+      // copia o que o ponto-modelo vende
+      let esperados = 0;
+      if (modelo) {
+        const linhas = [];
+        vinculos.forEach((mapa, produtoId) => {
+          if (mapa.has(modelo)) linhas.push({ ponto_id: id, produto_id: produtoId, ativo: mapa.get(modelo) });
+        });
+        esperados = linhas.length;
+        const erroCopia = await upsertVinculos(linhas);
+        if (erroCopia) {
+          btn.disabled = false;
+          mostrarAviso(`Ponto "${nome}" criado, mas houve erro ao copiar os produtos: ${erroCopia.message}`, true);
+          await carregarDados();
+          return;
+        }
+      }
+
+      // conferência: conta no banco
+      const { count, error: erroConf } = await db
+        .from("ponto_produtos").select("produto_id", { count: "exact", head: true }).eq("ponto_id", id);
+      btn.disabled = false;
+
+      if (erroConf) {
+        mostrarAviso(`Ponto "${nome}" criado, mas não consegui conferir os produtos: ${erroConf.message}`, true);
+      } else if (modelo && count !== esperados) {
+        mostrarAviso(`ATENÇÃO: o ponto "${nome}" tem ${count} produto(s), mas eram esperados ${esperados}.`, true);
+      } else {
+        mostrarAviso(
+          `✔ Ponto "${nome}" criado` +
+            (modelo ? ` com ${count} produto(s) copiados de ${nomePonto(modelo)}.` : " (sem produtos ainda).") +
+            ` Link da TV: ${urlTv(id, 1)}`
+        );
+      }
+      $("ponto-nome").value = "";
+      $("ponto-modelo").value = "";
+      await carregarDados();
+    });
+
+    carregarDados();
   </script>
 </body>
 </html>
