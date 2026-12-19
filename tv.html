@@ -275,8 +275,8 @@
       if (el && el.tagName === "IFRAME") el.contentWindow?.postMessage({ acao }, "*");
     }
 
-    function limparNomeProduto(nome) {
-      return String(nome || "").replace(/^\d+\s*-\s*/, "").trim();
+     function limparNomeProduto(nome) {
+      return String(nome || "").trim();
     }
 
     function formatarPrecoModelo(valor) {
