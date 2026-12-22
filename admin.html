@@ -162,6 +162,15 @@
   </style>
 </head>
 <body>
+  <div id="login" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;background:#f3f7fc;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif">
+    <form id="login-form" style="background:#fff;padding:28px;border-radius:14px;box-shadow:0 8px 30px rgba(11,60,120,.15);width:300px;text-align:center">
+      <h2 style="color:#0b3c78;margin:0 0 16px">Painel do Cardápio</h2>
+      <input id="login-senha" type="password" placeholder="Senha" autocomplete="current-password" required style="width:100%;box-sizing:border-box;padding:11px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px">
+      <button type="submit" style="width:100%;margin-top:12px;padding:11px;border:0;border-radius:8px;background:#0b3c78;color:#fff;font-size:16px;cursor:pointer">Entrar</button>
+      <p id="login-erro" style="color:#b91c1c;font-size:14px;margin:10px 0 0"></p>
+    </form>
+  </div>
+  <button id="btn-sair" type="button" hidden style="position:fixed;right:12px;bottom:12px;z-index:999;padding:8px 14px;border:0;border-radius:8px;background:#475569;color:#fff;cursor:pointer">Sair</button>
   <div class="container">
     <h1>Painel Global de Preços</h1>
     <p class="subtitulo">Produtos, categorias e pontos do cardápio. O que mudar aqui aparece nas TVs sozinho.</p>
@@ -1027,7 +1036,38 @@
       await carregarDados();
     });
 
-    carregarDados();
+    // ---- login: a senha fica somente no Supabase, nunca neste arquivo ----
+    const EMAIL_ADMIN = "admin@animaliapark.local";
+
+    function liberarPainel() {
+      document.getElementById("login").style.display = "none";
+      document.getElementById("btn-sair").hidden = false;
+      carregarDados();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const campo = document.getElementById("login-senha");
+      const erro = document.getElementById("login-erro");
+      const botao = e.target.querySelector("button");
+      erro.textContent = "";
+      botao.disabled = true;
+      const { error } = await db.auth.signInWithPassword({ email: EMAIL_ADMIN, password: campo.value });
+      botao.disabled = false;
+      campo.value = "";
+      if (error) {
+        erro.textContent = error.message === "Invalid login credentials" ? "Senha incorreta." : "Não foi possível entrar: " + error.message;
+        return;
+      }
+      liberarPainel();
+    });
+
+    document.getElementById("btn-sair").addEventListener("click", async () => {
+      await db.auth.signOut();
+      location.reload();
+    });
+
+    db.auth.getSession().then(({ data }) => { if (data.session) liberarPainel(); });
   </script>
 </body>
 </html>
