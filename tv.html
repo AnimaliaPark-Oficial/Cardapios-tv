@@ -122,7 +122,7 @@
       opacity: 0.7;
     }
 
-    /* ---- transição animada entre categorias ---- */
+    /* ---- transição entre categorias: camadas coloridas + logo (só transform e opacity) ---- */
     #transicao {
       display: none;
       position: fixed;
@@ -135,101 +135,50 @@
       align-items: center;
       justify-content: center;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #fff1d6 42%, #ffd89a 100%);
     }
-    #transicao.ativa { display: flex; animation: tr-entrar .5s ease both; }
-    #transicao.ativa.saindo { animation: tr-sair .65s ease both; }
-    @keyframes tr-entrar { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes tr-sair { from { opacity: 1; } to { opacity: 0; } }
-
-    #tr-itens { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
-    .tr-item {
+    #transicao.ativa { display: flex; }
+    .tr-faixa {
       position: absolute;
-      top: 0;
-      height: var(--tam, 10vh);
-      animation: tr-cair var(--dur, 3s) ease-in var(--atraso, 0s) both;
+      left: 0;
+      width: 100%;
+      height: 17.2vh; /* um pouco mais que 1/6 para não sobrar fresta */
+      transform: translateX(-101%);
     }
-    .tr-item svg {
-      height: 100%;
-      width: auto;
-      display: block;
-      filter: drop-shadow(0 .6vh .8vh rgba(0, 0, 0, .18));
-    }
-    @keyframes tr-cair {
-      from { transform: translateY(-25vh) rotate(0deg); }
-      to   { transform: translateY(115vh) rotate(var(--giro, 360deg)); }
-    }
-
-    #tr-logo-box {
+    .tr-faixa:nth-child(even) { transform: translateX(101%); }
+    #transicao.ativa .tr-faixa { animation: tr-faixa 2.4s cubic-bezier(.7,0,.2,1) var(--d) both; }
+    #transicao.ativa .tr-faixa:nth-child(even) { animation-name: tr-faixa-par; }
+    #tr-disco {
       position: relative;
-      z-index: 2;
+      width: 66vh;
+      height: 66vh;
+      border-radius: 50%;
+      background: #fff8ea;
       display: flex;
-      flex-direction: column;
       align-items: center;
+      justify-content: center;
+      opacity: 0;
     }
-    #tr-logo-box::before {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 60vh;
-      height: 60vh;
-      margin: -30vh 0 0 -30vh;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(243, 146, 0, .38) 0%, rgba(243, 146, 0, 0) 70%);
-      z-index: -1;
-      animation: tr-brilho 1s ease 1.6s both, tr-pulsar 1.6s ease-in-out 1.6s infinite alternate;
+    #transicao.ativa #tr-disco { animation: tr-disco 2.4s ease both; }
+    #tr-logo { max-width: 82%; max-height: 82%; }
+    @keyframes tr-faixa {
+      0%       { transform: translateX(-101%); }
+      22%, 70% { transform: translateX(0); }
+      92%, 100% { transform: translateX(101%); }
     }
-    /* bolha de gotas coloridas que se fundem e viram o logo */
-    #tr-gota {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 60vh;
-      height: 60vh;
-      margin: -30vh 0 0 -30vh;
-      filter: url(#tr-goo);
-      pointer-events: none;
-      z-index: 0;
+    @keyframes tr-faixa-par {
+      0%       { transform: translateX(101%); }
+      22%, 70% { transform: translateX(0); }
+      92%, 100% { transform: translateX(-101%); }
     }
-    .tr-gota-bola {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 17vh;
-      height: 17vh;
-      margin: -8.5vh 0 0 -8.5vh;
-      border-radius: 50%;
-      will-change: transform;
-    }
-    #tr-logo {
-      position: relative;
-      z-index: 1;
-      max-height: 44vh;
-      max-width: 58vw;
-      object-fit: contain;
-      filter: drop-shadow(0 1vh 1.6vh rgba(11, 60, 120, .25));
-      will-change: transform, opacity;
-    }
-    #tr-texto {
-      position: relative;
-      z-index: 1;
-      font-size: 10vh;
-      font-weight: 900;
-      color: #0b3c78;
-      text-transform: uppercase;
-      letter-spacing: .06em;
-      text-align: center;
-      text-shadow: .06em .06em 0 #f39200;
-    }
-    #tr-texto[hidden] { display: none; }
-    @keyframes tr-brilho {
-      from { opacity: 0; }
-      to   { opacity: 1; }
-    }
-    @keyframes tr-pulsar {
-      from { transform: scale(.85); }
-      to   { transform: scale(1.1); }
+    /* cai, amassa como ingrediente, assenta e sai num "zoom" */
+    @keyframes tr-disco {
+      0%, 16%  { opacity: 0; transform: translateY(-90vh) scale(1, 1); }
+      17%      { opacity: 1; }
+      32%      { opacity: 1; transform: translateY(0) scale(1.18, .82); }
+      40%      { transform: translateY(-5vh) scale(.93, 1.07); }
+      48%, 70% { opacity: 1; transform: translateY(0) scale(1, 1); }
+      76%      { opacity: 1; transform: translateY(0) scale(1.08, 1.08); }
+      86%, 100% { opacity: 0; transform: translateY(0) scale(.2, .2); }
     }
 
     /* ---- tela de escolha do ponto e da TV ---- */
@@ -340,26 +289,14 @@
   </div>
   <div id="aviso-status">Carregando...</div>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="tr-goo" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="14" result="borrado"/>
-        <feColorMatrix in="borrado" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 28 -12"/>
-      </filter>
-      <filter id="tr-molde" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
-        <feTurbulence type="fractalNoise" baseFrequency="0.011 0.016" numOctaves="2" seed="5" result="ruido"/>
-        <feDisplacementMap id="tr-desloc" in="SourceGraphic" in2="ruido" scale="0" xChannelSelector="R" yChannelSelector="G"/>
-      </filter>
-    </defs>
-  </svg>
-
   <div id="transicao" aria-hidden="true">
-    <div id="tr-itens"></div>
-    <div id="tr-logo-box">
-      <div id="tr-gota"></div>
-      <img id="tr-logo" src="logo.png" alt="" onerror="this.style.display='none';document.getElementById('tr-texto').hidden=false" />
-      <div id="tr-texto" hidden>Animalia Park</div>
-    </div>
+    <div class="tr-faixa" style="top:0.00vh;background:#a8559e;--d:0.20s"></div>
+    <div class="tr-faixa" style="top:16.66vh;background:#4aa3dc;--d:0.16s"></div>
+    <div class="tr-faixa" style="top:33.32vh;background:#6aa516;--d:0.12s"></div>
+    <div class="tr-faixa" style="top:49.98vh;background:#f2d200;--d:0.08s"></div>
+    <div class="tr-faixa" style="top:66.64vh;background:#f08a00;--d:0.04s"></div>
+    <div class="tr-faixa" style="top:83.30vh;background:#3fb5b5;--d:0.00s"></div>
+    <div id="tr-disco"><img id="tr-logo" src="logo.png" alt="" /></div>
   </div>
 
   <div id="selecao">
@@ -439,151 +376,19 @@
     const TEMPO_ENTRADA = 1800; // ms
     const TEMPO_SAIDA = 1600;   // ms
 
-    // ---- transição animada entre categorias (logo + itens do tema da categoria que saiu) ----
-    const TRANSICAO_ATIVA = true;   // false = troca de categoria sem a animação
-    const TEMPO_TRANSICAO = 4200;   // ms que a animação fica na tela
-    const MOLDAR_LOGO = true;       // false = o logo só aparece, sem o efeito de se moldar
-    let timerTransicao = null;
-
-    const CORES_ICONES = ["#e11d48", "#2563eb", "#16a34a", "#f39200", "#7c3aed", "#0891b2"];
-
-    const ICONES = {
-      lata: (c) => `<svg viewBox="0 0 48 80" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="8" width="36" height="66" rx="8" fill="${c}"/><rect x="6" y="26" width="36" height="22" fill="#fff" opacity=".88"/><ellipse cx="24" cy="10" rx="18" ry="5" fill="#cbd5e1"/><ellipse cx="24" cy="9" rx="10" ry="2.6" fill="#94a3b8"/><rect x="11" y="14" width="5" height="54" rx="2.5" fill="#fff" opacity=".28"/></svg>`,
-      garrafa: (c) => `<svg viewBox="0 0 40 96" xmlns="http://www.w3.org/2000/svg"><rect x="14" y="0" width="12" height="10" rx="3" fill="#475569"/><path d="M15 10h10v14c0 6 9 10 9 22v38a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8V46c0-12 9-16 9-22z" fill="${c}"/><rect x="6" y="50" width="28" height="22" fill="#fff" opacity=".88"/><rect x="10" y="32" width="4" height="52" rx="2" fill="#fff" opacity=".3"/></svg>`,
-      copo: (c) => `<svg viewBox="0 0 56 84" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="0" width="5" height="44" rx="2.5" fill="#f39200" transform="rotate(14 32 22)"/><path d="M8 22h40l-5 54a6 6 0 0 1-6 6H19a6 6 0 0 1-6-6z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><path d="M10 36h36l-3.4 39a5 5 0 0 1-5 4.6H18.4a5 5 0 0 1-5-4.6z" fill="${c}"/></svg>`,
-      hamburguer: () => `<svg viewBox="0 0 72 64" xmlns="http://www.w3.org/2000/svg"><path d="M6 28C6 8 66 8 66 28z" fill="#e8a24a"/><circle cx="24" cy="17" r="1.8" fill="#fff3d6"/><circle cx="36" cy="13" r="1.8" fill="#fff3d6"/><circle cx="48" cy="17" r="1.8" fill="#fff3d6"/><rect x="4" y="29" width="64" height="7" rx="3.5" fill="#6bb44a"/><path d="M8 37h56l-6 6H14z" fill="#f5c542"/><rect x="8" y="41" width="56" height="10" rx="5" fill="#6b3a1e"/><path d="M6 53h60c0 8-8 10-30 10S6 61 6 53z" fill="#e8a24a"/></svg>`,
-      hotdog: () => `<svg viewBox="0 0 88 48" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="16" width="80" height="30" rx="15" fill="#e8a24a"/><rect x="2" y="8" width="84" height="16" rx="8" fill="#d1432f"/><path d="M10 16q6-7 12 0t12 0 12 0 12 0 12 0 12 0" fill="none" stroke="#f5c542" stroke-width="3" stroke-linecap="round"/></svg>`,
-      batata: () => `<svg viewBox="0 0 56 72" xmlns="http://www.w3.org/2000/svg"><rect x="10" y="6" width="8" height="40" rx="3" fill="#f5c542" transform="rotate(-8 14 26)"/><rect x="21" y="2" width="8" height="44" rx="3" fill="#f7d24f"/><rect x="32" y="6" width="8" height="40" rx="3" fill="#f5c542" transform="rotate(7 36 26)"/><rect x="42" y="10" width="7" height="36" rx="3" fill="#f7d24f" transform="rotate(14 45 28)"/><path d="M6 40h44l-5 28H11z" fill="#d1432f"/><rect x="16" y="48" width="24" height="10" rx="3" fill="#f5c542"/></svg>`,
-      sorvete: () => `<svg viewBox="0 0 48 84" xmlns="http://www.w3.org/2000/svg"><path d="M10 38h28L24 80z" fill="#e8a24a"/><circle cx="24" cy="28" r="17" fill="#f4a6c0"/><circle cx="24" cy="15" r="11" fill="#fff3d6"/><circle cx="19" cy="12" r="1.6" fill="#d1432f"/><circle cx="28" cy="17" r="1.6" fill="#2563eb"/></svg>`,
-      donut: () => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="28" fill="#e8a24a"/><circle cx="32" cy="32" r="22" fill="#f4a6c0"/><circle cx="32" cy="32" r="7" fill="#fff"/><rect x="16" y="22" width="6" height="2.6" rx="1.3" fill="#fff" transform="rotate(-25 19 23)"/><rect x="40" y="18" width="6" height="2.6" rx="1.3" fill="#2563eb" transform="rotate(30 43 19)"/><rect x="42" y="40" width="6" height="2.6" rx="1.3" fill="#f5c542" transform="rotate(-10 45 41)"/><rect x="14" y="40" width="6" height="2.6" rx="1.3" fill="#16a34a" transform="rotate(35 17 41)"/></svg>`
-    };
-
-    const FABRICAS = {
-      bebidas: [ICONES.lata, ICONES.garrafa, ICONES.copo, ICONES.lata, ICONES.garrafa],
-      lanches: [ICONES.hamburguer, ICONES.hotdog, ICONES.batata],
-      doces: [ICONES.sorvete, ICONES.donut],
-      padrao: [ICONES.hamburguer, ICONES.lata, ICONES.hotdog, ICONES.garrafa, ICONES.sorvete, ICONES.batata]
-    };
-
-    // escolhe o tema pelo nome da categoria que acabou de passar
-    function temaDaTela(tela) {
-      const t = (String((tela && tela.id) || "") + " " + String((tela && tela.titulo) || ""))
-        .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      if (/bebida|refri|suco|agua|cerveja|drink|lata/.test(t)) return "bebidas";
-      if (/individua|lanche|burg|hot|sanduiche|salgado|pastel|pizza|porcao|combo/.test(t)) return "lanches";
-      if (/sobremesa|doce|sorvete|picole|acai|cocada|gelad/.test(t)) return "doces";
-      return "padrao";
-    }
-
-    const GOTAS = ["#a8559e", "#4aa3dc", "#6aa516", "#f2d200", "#f08a00", "#3fb5b5"]; // cores do logo
-    let quadroTransicao = null;
-
-    const clamp01 = (v) => Math.min(1, Math.max(0, v));
-    const suave = (t) => 1 - Math.pow(1 - t, 3);                                   // chega devagar
-    const elastico = (t) => 1 + 3.2 * Math.pow(t - 1, 3) + 2.2 * Math.pow(t - 1, 2); // passa um pouco e volta
+    // ---- transição entre categorias: só o logo ----
+    const TRANSICAO_ATIVA = params.get("transicao") !== "0"; // ?transicao=0 desliga
+    const TEMPO_TRANSICAO = 2600; // ms (animação de 2.4s + até 0.2s de atraso das faixas)
 
     function limparTransicao() {
-      clearTimeout(timerTransicao);
-      if (quadroTransicao) { cancelAnimationFrame(quadroTransicao); quadroTransicao = null; }
+      document.getElementById("transicao").classList.remove("ativa");
+    }
+
+    function iniciarTransicao() {
       const el = document.getElementById("transicao");
-      if (!el) return;
-      el.classList.remove("ativa", "saindo");
-      document.getElementById("tr-itens").innerHTML = "";
-      document.getElementById("tr-gota").innerHTML = "";
-    }
-
-    // o logo "se molda": gotas coloridas se juntam numa bolha, a bolha derrete e vira o logo
-    function moldarLogo(duracao) {
-      const caixa = document.getElementById("tr-gota");
-      const logo = document.getElementById("tr-logo");
-      const texto = document.getElementById("tr-texto");
-      const desloc = document.getElementById("tr-desloc");
-      const sombra = "drop-shadow(0 1vh 1.6vh rgba(11, 60, 120, .25))";
-      const pecas = [logo, texto];
-
-      const gotas = GOTAS.map((cor, i) => {
-        const d = document.createElement("div");
-        d.className = "tr-gota-bola";
-        d.style.background = cor;
-        caixa.appendChild(d);
-        return { d, ang: (i / GOTAS.length) * Math.PI * 2 + 0.4 };
-      });
-
-      const t0 = performance.now();
-      const quadro = (agora) => {
-        const t = (agora - t0) / 1000;
-
-        // 1) as gotas voam para o centro e se fundem
-        const voo = suave(clamp01(t / 0.95));
-        // 2) a bolha cresce e some enquanto o logo se forma
-        const cresce = suave(clamp01((t - 0.85) / 0.9));
-        const some = clamp01((t - 1.25) / 0.7);
-        gotas.forEach((g, i) => {
-          const dist = (1 - voo) * 34 + (1 - cresce) * 4 * Math.sin(t * 5 + i);
-          const ang = g.ang + t * 2.4 * (1 - voo * 0.6);
-          const x = Math.cos(ang) * dist;
-          const y = Math.sin(ang) * dist;
-          const s = (0.85 + 0.15 * Math.sin(t * 7 + i * 1.7)) * (1 + 1.5 * cresce);
-          g.d.style.transform = "translate(" + x.toFixed(2) + "vh, " + y.toFixed(2) + "vh) scale(" + s.toFixed(3) + ")";
-        });
-        caixa.style.opacity = String(1 - some);
-
-        // 3) o logo sai da bolha derretido e vai ganhando forma (com um quique no fim)
-        const f = clamp01((t - 0.95) / 1.25);
-        // 4) perto do fim ele derrete de novo
-        const m = clamp01((t - (duracao - 0.8)) / 0.6);
-        let desvio = 170 * (1 - suave(f)) + 140 * m * m;
-
-        const forma = elastico(f);
-        const balanco = f >= 1 ? Math.sin(t * 6.5) * Math.exp(-Math.max(0, t - 2.2) * 1.1) : 0;
-        const sx = (0.5 + 0.5 * forma) * (1 + 0.035 * balanco) * (1 + 0.06 * m);
-        const sy = (0.5 + 0.5 * forma) * (1 - 0.035 * balanco) * (1 + 0.06 * m);
-        const rot = (1 - suave(f)) * -14 + 2.2 * Math.sin(t * 2.4) * f;
-        const opac = clamp01(f * 3) * (1 - 0.5 * m);
-        pecas.forEach((p) => {
-          p.style.opacity = String(opac);
-          p.style.transform = "scale(" + sx.toFixed(3) + ", " + sy.toFixed(3) + ") rotate(" + rot.toFixed(2) + "deg)";
-        });
-        desloc.setAttribute("scale", desvio.toFixed(1));
-        logo.style.filter = desvio > 0.6 ? "url(#tr-molde) " + sombra : sombra;
-
-        quadroTransicao = t < duracao + 0.3 ? requestAnimationFrame(quadro) : null;
-      };
-      quadroTransicao = requestAnimationFrame(quadro);
-    }
-
-    function iniciarTransicao(tela) {
       limparTransicao();
-      const el = document.getElementById("transicao");
-      const caixa = document.getElementById("tr-itens");
-      const fabricas = FABRICAS[temaDaTela(tela)] || FABRICAS.padrao;
-
-      for (let i = 0; i < 16; i++) {
-        const item = document.createElement("div");
-        item.className = "tr-item";
-        item.innerHTML = fabricas[i % fabricas.length](CORES_ICONES[i % CORES_ICONES.length]);
-        item.style.left = (3 + Math.random() * 90) + "%";
-        item.style.setProperty("--tam", (7 + Math.random() * 7).toFixed(1) + "vh");
-        item.style.setProperty("--atraso", (0.3 + Math.random() * 1.6).toFixed(2) + "s");
-        item.style.setProperty("--dur", (2.2 + Math.random() * 1.4).toFixed(2) + "s");
-        item.style.setProperty("--giro", ((Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 360)).toFixed(0) + "deg");
-        caixa.appendChild(item);
-      }
-
-      [document.getElementById("tr-logo"), document.getElementById("tr-texto")].forEach((p) => {
-        p.style.opacity = MOLDAR_LOGO ? "0" : "1";
-        p.style.transform = "";
-        p.style.filter = "";
-      });
-
-      void el.offsetWidth; // reinicia as animações a cada transição
+      void el.offsetWidth; // reinicia a animação
       el.classList.add("ativa");
-      if (MOLDAR_LOGO) moldarLogo(TEMPO_TRANSICAO / 1000);
-
-      timerTransicao = setTimeout(() => {
-        el.classList.add("saindo");
-        timerTransicao = setTimeout(limparTransicao, 700);
-      }, Math.max(500, TEMPO_TRANSICAO - 650));
     }
 
     function comandarFundo(acao) {
@@ -724,6 +529,7 @@
 
     function mostrarTela() {
       clearTimeout(timerLoop);
+      limparTransicao();
       if (!telasDoPonto.length) return;
 
       renderizarTelaAtual();
@@ -741,14 +547,13 @@
       fundoVisivel = false;
       comandarFundo("sair");
 
-      const saindo = telasDoPonto[indiceTelaAtual];
       timerLoop = setTimeout(() => {
         const seguir = () => {
           indiceTelaAtual = indiceValidoAPartirDe(indiceTelaAtual + 1);
           mostrarTela();
         };
         if (TRANSICAO_ATIVA && telasDoPonto.length > 1) {
-          iniciarTransicao(saindo);
+          iniciarTransicao();
           timerLoop = setTimeout(seguir, TEMPO_TRANSICAO);
         } else {
           seguir();
